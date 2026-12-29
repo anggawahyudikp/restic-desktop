@@ -2,6 +2,7 @@
 bin/
 obj/
 .vs/
+*_wpftmp.csproj
 *.user
 *.suo
 *.cache
