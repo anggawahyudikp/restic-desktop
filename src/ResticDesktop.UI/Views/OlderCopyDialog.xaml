@@ -1,0 +1,67 @@
+<Window x:Class="ResticDesktop.UI.Views.OlderCopyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Older folder copy" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="pack://application:,,,/ResticDesktop.UI;component/Assets/ResticDesktop.ico"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Arial"
+        Background="{DynamicResource BcaCanvasBrush}">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/Icons.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/MyBcaTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border Background="{DynamicResource BcaCardBrush}" Padding="24,22,24,20">
+        <StackPanel>
+            <TextBlock x:Name="TxtTitle" Text="Folder copy is one version behind"
+                       FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TxtBody" Text="Choose whether to restore files from the latest backup or open the older folder copy."
+                       FontSize="13.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,16"/>
+
+            <!-- Side-by-side Version Comparison -->
+            <Border Background="{DynamicResource BcaSubtleSurfaceBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Folder copy" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                        <TextBlock x:Name="TxtCopyDate" Text="—" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaWarningFgBrush}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Latest backup" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                        <TextBlock x:Name="TxtLatestDate" Text="—" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Explicit Action Buttons (Zero Yes/No Ambiguity) -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Content="Cancel" IsCancel="True" Click="OnCancelClick"
+                        Style="{StaticResource OptionCLinkButtonStyle}" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+
+                <Button Grid.Column="2" Content="Open older copy" Click="OnOpenOlderClick"
+                        Style="{StaticResource OptionCLinkButtonStyle}" Margin="0,0,12,0"
+                        AutomationProperties.Name="Open older folder copy"/>
+
+                <Button Grid.Column="3" Content="Restore latest version" IsDefault="True" Click="OnRestoreLatestClick"
+                        Style="{StaticResource BcaPrimaryButtonStyle}"
+                        AutomationProperties.Name="Restore latest backup version"/>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

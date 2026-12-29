@@ -1,0 +1,30 @@
+# .NET build & IDE artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+*.trx
+
+# Release publish outputs & compiled installers (distributed via GitHub Releases)
+publish/
+publish_*/
+dist/
+artifacts/
+
+# Local bundled SDK & engine binaries (too large for git; restic.exe pinned by SHA-256)
+tools/dotnet/
+tools/engine/
+
+# Local test labs, databases, archives & temporary scratch directories
+lab_*/
+scratch_restore/
+fixtures/
+*.db
+*.db-shm
+*.db-wal
+*.zip
+*.exe
+*.msi

@@ -1,0 +1,2069 @@
+﻿<Window x:Class="ResticDesktop.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ResticDesktop.UI.ViewModels"
+        Title="Restic Desktop" Height="720" Width="1220" MinHeight="600" MinWidth="960"
+        Icon="pack://application:,,,/ResticDesktop.UI;component/Assets/ResticDesktop.ico"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Arial"
+        Background="{DynamicResource BcaCanvasBrush}">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/Icons.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/MyBcaTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+
+            <Style x:Key="TaskCaptionStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Foreground" Value="{DynamicResource TaskCaption}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="TaskValueStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Foreground" Value="{DynamicResource TaskInk}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+
+            <!-- Reusable Thin-Stroke Outline Icon Style -->
+            <Style x:Key="LineIconPathStyle" TargetType="Path">
+                <Setter Property="Fill" Value="Transparent"/>
+                <Setter Property="StrokeThickness" Value="1.75"/>
+                <Setter Property="StrokeStartLineCap" Value="Round"/>
+                <Setter Property="StrokeEndLineCap" Value="Round"/>
+                <Setter Property="StrokeLineJoin" Value="Round"/>
+                <Setter Property="Stretch" Value="Uniform"/>
+                <Setter Property="SnapsToDevicePixels" Value="True"/>
+            </Style>
+
+            <!-- Dynamic Semantic Tone Foreground Style for Status Text -->
+            <Style x:Key="ToneTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding StateTone}" Value="Good">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateTone}" Value="Info">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaActionLinkBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateTone}" Value="Warning">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaWarningFgBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateTone}" Value="Bad">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaDangerFgBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Dynamic Semantic Tone Foreground Style for Notice Line -->
+            <Style x:Key="NoticeTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding NoticeTone}" Value="Info">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaActionLinkBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding NoticeTone}" Value="Warning">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaWarningFgBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding NoticeTone}" Value="Bad">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaDangerFgBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Dynamic Semantic Tone Foreground Style for Recent Activity Status -->
+            <Style x:Key="RecentResultTextStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ResultTone}" Value="Good">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding ResultTone}" Value="Info">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaActionLinkBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding ResultTone}" Value="Warning">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaWarningFgBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding ResultTone}" Value="Bad">
+                        <Setter Property="Foreground" Value="{DynamicResource BcaDangerFgBrush}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding CheckWorkerConnectionCommand}"/>
+        <KeyBinding Key="R" Modifiers="Control" Command="{Binding CheckWorkerConnectionCommand}"/>
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="32"/>
+        </Grid.RowDefinitions>
+
+        <!-- ================================================================= -->
+        <!-- MAIN SHELL: QUIET LEFT RAIL + CONTENT CANVAS                      -->
+        <!-- ================================================================= -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="176"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT NAVIGATION RAIL (Option C: Clean, No Repeated Branding, No Section Captions) -->
+            <Border Grid.Column="0" Background="{DynamicResource BcaSidebarBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,0,1,0">
+                <Grid Margin="11,18,11,14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="Home"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=0}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineHome}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="Home" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="Tasks"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=1}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineTasks}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="Tasks" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="Storage"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=2}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineNas}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="Storage" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="Restore"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=3}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineRestore}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="Restore" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <!-- Single quiet divider between primary and insights navigation -->
+                        <Border Height="1" Background="{DynamicResource BcaBorderBrush}" Margin="10,12,10,12"/>
+
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="History"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=5}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineHistory}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="History" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="MainNav"
+                                     AutomationProperties.Name="Reports"
+                                     Style="{StaticResource BcaSidebarNavItemStyle}"
+                                     IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=4}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLineReports}" Style="{StaticResource LineIconPathStyle}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                      Width="17" Height="17" Margin="0,0,11,0"/>
+                                <TextBlock Text="Reports" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+
+                    <!-- Bottom-anchored Settings -->
+                    <RadioButton Grid.Row="1" GroupName="MainNav"
+                                 AutomationProperties.Name="Settings"
+                                 Style="{StaticResource BcaSidebarNavItemStyle}"
+                                 IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=6}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconLineSettings}" Style="{StaticResource LineIconPathStyle}"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                  Width="17" Height="17" Margin="0,0,11,0"/>
+                            <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BcaActionLinkBrush}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                     ToolTip="Update available"
+                                     Visibility="{Binding HasUpdateAvailable, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                        </StackPanel>
+                    </RadioButton>
+                </Grid>
+            </Border>
+
+            <!-- MAIN CONTENT AREA -->
+            <Grid Grid.Column="1" Background="{DynamicResource BcaCanvasBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/> <!-- Dismissible Notices / Active Busy Strip -->
+                    <RowDefinition Height="*"/>    <!-- Active Workspace -->
+                </Grid.RowDefinitions>
+
+                <!-- ACTIVE BUSY PROGRESS STRIP -->
+                <StackPanel Grid.Row="0">
+                    <Border Background="{DynamicResource BcaCardBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,0,0,1" Padding="28,7"
+                            Visibility="{Binding IsBusyOperation, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="150"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding BusyOperationText}" Foreground="{DynamicResource BcaTextPrimaryBrush}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
+                            <ProgressBar Grid.Column="1" IsIndeterminate="True" Height="4" VerticalAlignment="Center" Foreground="{DynamicResource BcaPrimaryBrush}" Background="{DynamicResource BcaBorderBrush}" BorderThickness="0"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- FLOATING NON-SHIFTING TOAST NOTICE -->
+                <Border Grid.Row="1" Panel.ZIndex="25" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Margin="0,0,22,16" MaxWidth="440"
+                        Background="{DynamicResource BcaCardBrush}" BorderBrush="{DynamicResource BcaBorderStrongBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="14,10"
+                        Visibility="{Binding WorkspaceNotice, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="{DynamicResource BcaActionLinkBrush}" CornerRadius="2" Margin="0,1,0,1"/>
+                        <TextBlock Grid.Column="1" Text="{Binding WorkspaceNotice}" Foreground="{DynamicResource BcaTextPrimaryBrush}"
+                                   FontSize="13" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,12,0"/>
+                        <Button Grid.Column="2" Command="{Binding DismissWorkspaceNoticeCommand}" ToolTip="Dismiss notice"
+                                AutomationProperties.Name="Dismiss notice"
+                                Style="{StaticResource OptionCQuietIconButtonStyle}" MinWidth="24" MinHeight="24" Padding="4,1"
+                                FontWeight="Bold" FontSize="14" Content="×" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 0: HOME (Leads With Decision + Concise Links)   -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=0}">
+                    <StackPanel Margin="30,24,30,24" MaxWidth="980" HorizontalAlignment="Stretch">
+                        <Grid Margin="0,0,0,18">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Home" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Command="{Binding OpenJobWizardCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                    AutomationProperties.Name="New task" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconLinePlus}" Style="{StaticResource LineIconPathStyle}" Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="0,0,6,0"/>
+                                    <TextBlock Text="New task" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- Primary Decision Surface -->
+                        <Border Style="{StaticResource BcaCardStyle}" Margin="0,0,0,18">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,18,0" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HomeExceptionTone}" Value="Good">
+                                                            <Setter Property="Fill" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HomeExceptionTone}" Value="Warning">
+                                                            <Setter Property="Fill" Value="{DynamicResource BcaWarningFgBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HomeExceptionTone}" Value="Bad">
+                                                            <Setter Property="Fill" Value="{DynamicResource BcaDangerFgBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding HomeExceptionHeadline}" Foreground="{DynamicResource BcaTextPrimaryBrush}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding HomeExceptionDetail}" FontSize="14" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="18,6,0,0" TextWrapping="Wrap"/>
+                                    <WrapPanel Orientation="Horizontal" Margin="18,10,0,0">
+                                        <TextBlock Text="{Binding TotalJobsDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaTextBodyBrush}"/>
+                                        <TextBlock Text="  ·  " FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding HomeLocalCapacityDisplay}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Command="{Binding OpenRestoreWorkspaceCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                            Content="Restore files" Margin="0,0,12,0"
+                                            AutomationProperties.Name="Restore files"
+                                            Visibility="{Binding HasAnyJobs, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                    <Button Command="{Binding OpenHomeExceptionCommand}" Style="{StaticResource BcaPrimaryButtonStyle}"
+                                            Content="{Binding HomeExceptionActionLabel}"
+                                            AutomationProperties.Name="{Binding HomeExceptionActionLabel}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Onboarding Checklist (First Use Only) -->
+                        <Border Style="{StaticResource BcaCardStyle}" Margin="0,0,0,18"
+                                Visibility="{Binding ShowOnboardingChecklist, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                        <TextBlock Text="Setup" Style="{StaticResource BcaSectionTitleStyle}"/>
+                                        <TextBlock Text="{Binding OnboardingSummaryText}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Command="{Binding OpenQuickSetupCommand}" Style="{StaticResource BcaPrimaryButtonStyle}"
+                                            Content="Quick Setup" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <Button Grid.Column="2" Command="{Binding DismissOnboardingCommand}" ToolTip="Hide getting started"
+                                            AutomationProperties.Name="Dismiss getting started"
+                                            Style="{StaticResource OptionCQuietIconButtonStyle}" Content="×" FontSize="15" VerticalAlignment="Top"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}" Margin="0,0,0,14"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="1. Add storage" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                            <TextBlock Text="  Done" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaSuccessFgBrush}" VerticalAlignment="Center"
+                                                       Visibility="{Binding StepStorageDone, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+                                        <Button Command="{Binding OpenRepositoryWizardCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Add storage →" HorizontalAlignment="Left"
+                                                Visibility="{Binding StepStorageDone, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="2. Create task" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                            <TextBlock Text="  Done" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaSuccessFgBrush}" VerticalAlignment="Center"
+                                                       Visibility="{Binding StepPlanDone, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+                                        <Button Command="{Binding OpenJobWizardCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="New task →" HorizontalAlignment="Left"
+                                                Visibility="{Binding StepPlanDone, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="4">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="3. Run first backup" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                            <TextBlock Text="  Done" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaSuccessFgBrush}" VerticalAlignment="Center"
+                                                       Visibility="{Binding StepFirstBackupDone, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+                                        <Button Command="{Binding RunFirstAvailableBackupCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Back up now →" HorizontalAlignment="Left"
+                                                Visibility="{Binding StepFirstBackupDone, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Concise Task Summary Links (Does Not Repeat Full Backup Tasks Page) -->
+                        <StackPanel Visibility="{Binding HasAnyJobs, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                            <Grid Margin="2,4,2,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Tasks" Style="{StaticResource BcaSectionTitleStyle}" VerticalAlignment="Center"/>
+                                <RadioButton Grid.Column="1" GroupName="HomeJumpTasks"
+                                             IsChecked="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToBoolConverter.Instance}, ConverterParameter=1}"
+                                             Cursor="Hand" VerticalAlignment="Center">
+                                    <RadioButton.Template>
+                                        <ControlTemplate TargetType="RadioButton">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="View tasks" Foreground="{DynamicResource BcaActionLinkBrush}" FontSize="13.5" FontWeight="SemiBold"/>
+                                                <Path Data="{StaticResource IconLineArrowRight}" Style="{StaticResource LineIconPathStyle}" Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="6,0,0,0"/>
+                                            </StackPanel>
+                                        </ControlTemplate>
+                                    </RadioButton.Template>
+                                </RadioButton>
+                            </Grid>
+
+                            <Border Style="{StaticResource BcaCardStyle}" Padding="20,6">
+                                <ItemsControl ItemsSource="{Binding TaskCards}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource BcaDividerBrush}" BorderThickness="0,0,0,1" Padding="0,12">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="1.4*"/>
+                                                        <ColumnDefinition Width="1.2*"/>
+                                                        <ColumnDefinition Width="195"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                        <TextBlock Text="{Binding TaskName}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding MetaLine}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                        <TextBlock Text="{Binding LastCompletePrimaryText}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource BcaTextBodyBrush}"/>
+                                                        <TextBlock Text="{Binding LastCompleteSecondaryText}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding StateLabel}" Style="{StaticResource ToneTextStyle}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Restore"
+                                                                IsEnabled="{Binding CanRestore}"
+                                                                AutomationProperties.Name="{Binding RestoreAutomationName}"
+                                                                Command="{Binding DataContext.OpenRestoreForTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 1: TASK LIST AND DETAILS   -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" Background="{DynamicResource BcaCardBrush}" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=1}">
+                    <StackPanel Margin="28,14,28,10" MaxWidth="1000" HorizontalAlignment="Stretch">
+
+                        <!-- PAGE HEADER: Single Title + Understated "+ New task" -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="Tasks" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource TaskInk}" VerticalAlignment="Center"/>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Compact List Options toggle for single-task view (Ctrl+F also reveals search) -->
+                                <Button Command="{Binding ToggleFilterBarCommand}" Style="{StaticResource OptionCQuietIconButtonStyle}"
+                                        Margin="0,0,8,0" ToolTip="Search and filter tasks (Ctrl+F)"
+                                        AutomationProperties.Name="Toggle task search and filter"
+                                        Visibility="{Binding HasMultipleTasks, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}">
+                                    <Path Data="{StaticResource IconLineSearch}" Style="{StaticResource LineIconPathStyle}"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="15" Height="15"/>
+                                </Button>
+
+                                <Button Command="{Binding OpenJobWizardCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                        AutomationProperties.Name="New task">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconLinePlus}" Style="{StaticResource LineIconPathStyle}"
+                                              Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="0,0,6,0"/>
+                                        <TextBlock Text="New task" VerticalAlignment="Center" FontSize="14"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- LIGHTWEIGHT SEARCH & FILTER ROW (Shown for Multiple Tasks or Ctrl+F) -->
+                        <Grid Margin="0,0,0,14" Visibility="{Binding ShowTaskToolbar, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="220" MaxWidth="360"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0" Margin="0,0,10,0">
+                                <TextBox x:Name="TaskSearchBox"
+                                         Text="{Binding JobSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Search tasks, folders, or storage"
+                                         Padding="10,0,30,0"
+                                         Style="{StaticResource BcaTextBoxStyle}" ToolTip="Search tasks by name, folder path, or destination"/>
+                                <TextBlock Text="Search..."
+                                           IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,32,0"
+                                           FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding JobSearchQuery}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Command="{Binding ClearJobSearchCommand}" ToolTip="Clear search"
+                                        AutomationProperties.Name="Clear search"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BcaTextSecondaryBrush}"
+                                        FontWeight="Bold" FontSize="14" Padding="6,2" Cursor="Hand" Content="×"
+                                        Visibility="{Binding JobSearchQuery, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                            </Grid>
+
+                            <ToggleButton Grid.Column="1" IsChecked="{Binding FilterNeedsAttentionOnly, Mode=TwoWay}"
+                                          AutomationProperties.Name="Filter tasks needing attention"
+                                          FocusVisualStyle="{StaticResource OptionCFocusVisual}"
+                                          Cursor="Hand" Padding="12,6" FontSize="13" FontWeight="Medium">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton">
+                                        <Setter Property="Background" Value="{DynamicResource BcaCardBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BcaBorderBrush}"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BcaWarningBgBrush}"/>
+                                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BcaWarningFgBrush}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource BcaWarningFgBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ToggleButton.Style>
+                                <TextBlock Text="{Binding NeedsAttentionToggleLabel}"/>
+                            </ToggleButton>
+                        </Grid>
+
+                        <!-- STATE 1: INITIAL LOADING -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="28"
+                                Visibility="{Binding TaskListStateKind, Converter={x:Static vm:StringEqualsToVisibilityConverter.Instance}, ConverterParameter=Loading}">
+                            <StackPanel HorizontalAlignment="Center" MaxWidth="420">
+                                <ProgressBar IsIndeterminate="True" Height="3" Width="160" Margin="0,0,0,14" Foreground="{DynamicResource BcaPrimaryBrush}" Background="{DynamicResource BcaBorderBrush}" BorderThickness="0"/>
+                                <TextBlock Text="Loading tasks..." FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- STATE 2: WORKER UNAVAILABLE (NO CACHED TASKS) -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="28"
+                                Visibility="{Binding TaskListStateKind, Converter={x:Static vm:StringEqualsToVisibilityConverter.Instance}, ConverterParameter=Unavailable}">
+                            <StackPanel HorizontalAlignment="Center" MaxWidth="480">
+                                <TextBlock Text="Service offline" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Start Restic Desktop Worker in Windows Services." FontSize="13.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,16"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Command="{Binding CheckWorkerConnectionCommand}" Style="{StaticResource BcaPrimaryButtonStyle}" Content="Retry" Margin="0,0,12,0"/>
+                                    <Button Command="{Binding OpenWindowsServicesCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Open Services"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- STATE 3: EMPTY ACCOUNT -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="28"
+                                Visibility="{Binding TaskListStateKind, Converter={x:Static vm:StringEqualsToVisibilityConverter.Instance}, ConverterParameter=EmptyAccount}">
+                            <StackPanel HorizontalAlignment="Center" MaxWidth="460">
+                                <TextBlock Text="No backup tasks" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" HorizontalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Command="{Binding OpenJobWizardCommand}" Style="{StaticResource BcaPrimaryButtonStyle}" Content="New task" Margin="0,0,12,0"/>
+                                    <Button Command="{Binding OpenQuickSetupCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Quick Setup"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- STATE 4: EMPTY SEARCH / FILTER -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="24"
+                                Visibility="{Binding TaskListStateKind, Converter={x:Static vm:StringEqualsToVisibilityConverter.Instance}, ConverterParameter=EmptySearch}">
+                            <StackPanel HorizontalAlignment="Center" MaxWidth="460">
+                                <TextBlock Text="No results" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" HorizontalAlignment="Center"/>
+                                <Button Command="{Binding ClearJobSearchCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Clear filters" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Select one task. Only the selected task owns a detail pane. -->
+                        <StackPanel Visibility="{Binding TaskListStateKind, Converter={x:Static vm:StringEqualsToVisibilityConverter.Instance}, ConverterParameter=Populated}">
+                            <ListBox x:Name="TaskList" AutomationProperties.Name="Backup tasks"
+                                     ItemsSource="{Binding FilteredTaskCards}" SelectedItem="{Binding SelectedTask, Mode=TwoWay}"
+                                     SelectionMode="Single" IsSynchronizedWithCurrentItem="False"
+                                     SelectionChanged="OnTaskSelectionChanged"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.CanContentScroll="False" Background="Transparent" Padding="0" BorderThickness="0"
+                                     HorizontalContentAlignment="Stretch" KeyboardNavigation.TabNavigation="Once">
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <StackPanel>
+                                            <Grid Width="{Binding ViewportWidth, ElementName=Rows}" HorizontalAlignment="Left">
+                                                <Grid Margin="14,0,10,9">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="178"/>
+                                                        <ColumnDefinition Width="148"/>
+                                                        <ColumnDefinition Width="36"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Task" Style="{StaticResource TaskCaptionStyle}"/>
+                                                    <TextBlock Grid.Column="1" Text="Last successful backup" Style="{StaticResource TaskCaptionStyle}"/>
+                                                    <TextBlock Grid.Column="2" Text="Status" Style="{StaticResource TaskCaptionStyle}"/>
+                                                </Grid>
+                                            </Grid>
+                                            <ScrollViewer x:Name="Rows" MaxHeight="192" CanContentScroll="False" Focusable="False"
+                                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                <ItemsPresenter/>
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="FocusVisualStyle" Value="{StaticResource OptionCFocusVisual}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding TaskName}"/>
+                                        <EventSetter Event="PreviewMouseRightButtonDown" Handler="OnTaskRowRightClick"/>
+                                        <EventSetter Event="ContextMenuOpening" Handler="OnTaskCardContextMenuOpening"/>
+                                        <Setter Property="ContextMenu">
+                                            <Setter.Value>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Edit task"
+                                                              Command="{Binding Tag.EditTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="{Binding PauseMenuLabel}"
+                                                              Command="{Binding Tag.ToggleTaskPauseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Review cleanup"
+                                                              Visibility="{Binding HasPendingCleanup, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"
+                                                              Command="{Binding Tag.ReviewCleanupForTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="Delete task"
+                                                              Command="{Binding Tag.DeleteTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="RowSurface" Padding="14,5,10,5" MinHeight="48"
+                                                            CornerRadius="4" Background="Transparent">
+                                                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="RowSurface" Property="Background" Value="{DynamicResource BcaHoverSurfaceBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="RowSurface" Property="Background" Value="{DynamicResource TaskSelection}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Background="Transparent" MouseLeftButtonDown="OnTaskHeaderDoubleClick">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="178"/>
+                                                <ColumnDefinition Width="148"/>
+                                                <ColumnDefinition Width="36"/>
+                                            </Grid.ColumnDefinitions>
+                                            <DockPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <Path Width="17" Height="17" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                      Stroke="{DynamicResource TaskCaption}">
+                                                    <Path.Style>
+                                                        <Style TargetType="Path" BasedOn="{StaticResource LineIconPathStyle}">
+                                                            <Setter Property="Data" Value="{StaticResource IconLineFolder}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsNetworkSource}" Value="True">
+                                                                    <Setter Property="Data" Value="{StaticResource IconLineNas}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Path.Style>
+                                                </Path>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ListTitle}" ToolTip="{Binding TaskName}" TextTrimming="CharacterEllipsis"
+                                                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TaskInk}"/>
+                                                    <TextBlock Text="{Binding RepositoryName}" Style="{StaticResource TaskCaptionStyle}" TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding DataContext.HasMultipleTasks, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding LastCompletePrimaryText}" ToolTip="{Binding LastCompleteSecondaryText}"
+                                                       Style="{StaticResource TaskValueStyle}" Margin="0,0,8,0"/>
+                                            <DockPanel Grid.Column="2" Margin="0,0,4,0" VerticalAlignment="Center" ToolTip="{Binding AttentionBannerText}" ToolTipService.IsEnabled="{Binding HasAttentionBanner}">
+                                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" Margin="0,0,5,0"
+                                                           Foreground="{DynamicResource BcaWarningFgBrush}" VerticalAlignment="Center"
+                                                           Visibility="{Binding NeedsAttention, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                                <TextBlock Text="{Binding StateLabel}" Style="{StaticResource ToneTextStyle}" FontSize="13.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <Button Grid.Column="3" Style="{StaticResource OptionCQuietIconButtonStyle}"
+                                                ToolTip="More task actions"
+                                                AutomationProperties.Name="{Binding MoreAutomationName}"
+                                                Click="OnMoreMenuButtonClick">
+                                                <Path Data="{StaticResource IconLineDots}" Style="{StaticResource LineIconPathStyle}"
+                                                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                StrokeThickness="2.6" Width="16" Height="16"/>
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="Edit task"
+                                                                  Command="{Binding Tag.EditTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <MenuItem Header="{Binding PauseMenuLabel}"
+                                                                  Command="{Binding Tag.ToggleTaskPauseCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <MenuItem Header="Review cleanup"
+                                                                  Visibility="{Binding HasPendingCleanup, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"
+                                                                  Command="{Binding Tag.ReviewCleanupForTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding}"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Delete task"
+                                                                  Command="{Binding Tag.DeleteTaskCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding}"/>
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <ContentControl Content="{Binding SelectedTask}" HorizontalContentAlignment="Stretch" Focusable="False">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TaskCardViewModel}">
+                                        <StackPanel Margin="14,10,10,0" AutomationProperties.AutomationId="SelectedTaskDetails">
+                                            <TextBlock Text="{Binding TaskName}" ToolTip="{Binding JobId}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                       FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TaskInk}"
+                                                       Visibility="{Binding DataContext.HasMultipleTasks, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="136"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition MinHeight="24" Height="Auto"/>
+                                                    <RowDefinition MinHeight="24" Height="Auto"/>
+                                                    <RowDefinition MinHeight="24" Height="Auto"/>
+                                                    <RowDefinition MinHeight="24" Height="Auto"/>
+                                                    <RowDefinition MinHeight="24" Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Text="Source" Style="{StaticResource TaskCaptionStyle}"/>
+                                                <Button Grid.Column="1" HorizontalAlignment="Left" ToolTip="Folders and task settings" Command="{Binding DataContext.ToggleTaskExpandedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                                                CommandParameter="{Binding}"
+                                                                                                                AutomationProperties.Name="{Binding FoldersToggleAutomationName}"
+                                                                                                                FocusVisualStyle="{StaticResource OptionCFocusVisual}"
+                                                                                                                Background="Transparent" BorderThickness="0" Padding="0,1,2,1" Cursor="Hand">
+                                                                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                                                                <TextBlock Text="{Binding SourceCountSummary}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource BcaActionLinkBrush}"/>
+                                                                                                                <Path Stroke="{DynamicResource BcaActionLinkBrush}" Width="11" Height="11" Margin="5,1,0,0" VerticalAlignment="Center">
+                                                                                                                    <Path.Style>
+                                                                                                                        <Style TargetType="Path" BasedOn="{StaticResource LineIconPathStyle}">
+                                                                                                                            <Setter Property="Data" Value="{StaticResource IconLineChevronDown}"/>
+                                                                                                                            <Style.Triggers>
+                                                                                                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                                                                                    <Setter Property="Data" Value="{StaticResource IconLineChevronUp}"/>
+                                                                                                                                </DataTrigger>
+                                                                                                                            </Style.Triggers>
+                                                                                                                        </Style>
+                                                                                                                    </Path.Style>
+                                                                                                                </Path>
+                                                                                                            </StackPanel>
+                                                                                                        </Button>
+                                                <TextBlock Grid.Row="1" Text="Storage" Style="{StaticResource TaskCaptionStyle}"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RepositoryName}" ToolTip="{Binding StorageDetailSummary}" Style="{StaticResource TaskValueStyle}"/>
+                                                <TextBlock Grid.Row="2" Text="Schedule" Style="{StaticResource TaskCaptionStyle}"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ScheduleDisplay}" ToolTip="{Binding ScheduleDetailSummary}" Style="{StaticResource TaskValueStyle}"/>
+                                                <TextBlock Grid.Row="3" Text="Next run" Style="{StaticResource TaskCaptionStyle}"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NextRunPrimaryText}" ToolTip="{Binding NextRunSecondaryText}" Style="{StaticResource TaskValueStyle}"/>
+                                                <TextBlock Grid.Row="4" Text="Mirror" Style="{StaticResource TaskCaptionStyle}"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MirrorStatusLabel}" ToolTip="{Binding MirrorVersionSubtext}" Style="{StaticResource TaskValueStyle}"/>
+                                            </Grid>
+                                            <!-- Optional Subtle Running Progress Strip (Only While Actively Running) -->
+                                            <Grid Margin="0,0,0,10" Visibility="{Binding IsRunning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ProgressBar Grid.Column="0" IsIndeterminate="True" Height="3" VerticalAlignment="Center"
+                                                             Foreground="{DynamicResource BcaActionLinkBrush}" Background="{DynamicResource BcaDividerBrush}" BorderThickness="0" Margin="0,0,12,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding RunningElapsedText}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- 3. SINGLE CONTEXTUAL NOTICE LINE (Borderless, Zero Duplicate Warnings) -->
+                                            <StackPanel Margin="0,2,0,14" Visibility="{Binding HasAttentionBanner, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <Path Grid.Column="0" Width="16" Height="16" Margin="0,1,8,0" VerticalAlignment="Center">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource LineIconPathStyle}">
+                                                                <Setter Property="Data" Value="{StaticResource IconLineAlertCircle}"/>
+                                                                <Setter Property="Stroke" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding NoticeIconKind}" Value="Refresh">
+                                                                        <Setter Property="Data" Value="{StaticResource IconLineRefresh}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding NoticeTone}" Value="Info">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaActionLinkBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding NoticeTone}" Value="Warning">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaWarningFgBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding NoticeTone}" Value="Bad">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaDangerFgBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+
+                                                    <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                        <TextBlock Text="{Binding AttentionBannerText}" Style="{StaticResource NoticeTextStyle}" FontSize="13.5" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                        <Button Command="{Binding DataContext.ToggleSecondaryIssuesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="{Binding SecondaryIssuesSummary}"
+                                                                Style="{StaticResource OptionCLinkButtonStyle}"
+                                                                FontSize="12.5" Padding="8,2" MinHeight="24" Margin="6,0,0,0"
+                                                                Visibility="{Binding HasSecondaryIssues, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                                    </WrapPanel>
+
+                                                    <Button Grid.Column="2"
+                                                            Command="{Binding DataContext.ExecuteTaskNoticeActionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Style="{StaticResource OptionCLinkButtonStyle}"
+                                                            AutomationProperties.Name="{Binding NoticeActionAutomationName}"
+                                                            Visibility="{Binding HasNoticeAction, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"
+                                                            VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding NoticeActionLabel}" FontSize="13.5" VerticalAlignment="Center"/>
+                                                            <Path Data="{StaticResource IconLineArrowRight}" Style="{StaticResource LineIconPathStyle}"
+                                                                  Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </Grid>
+
+                                                <!-- Expandable Secondary Independent Issues (C08 / Multi-Issue Discoverability) -->
+                                                <ItemsControl ItemsSource="{Binding SecondaryIssues}" Margin="24,6,0,0"
+                                                              Visibility="{Binding IsSecondaryIssuesExpanded, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            <!-- Selected task actions -->
+                                            <Border BorderBrush="{DynamicResource BcaDividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                        <!-- Open latest/older copy -->
+                                                        <Button Style="{StaticResource OptionCTextActionButtonStyle}" Margin="0,0,8,0"
+                                                                IsEnabled="{Binding CanOpenCopy}"
+                                                                ToolTip="{Binding OpenCopyToolTip}"
+                                                                AutomationProperties.Name="{Binding OpenCopyAutomationName}"
+                                                                Command="{Binding DataContext.OpenTaskLatestCopyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Path Data="{StaticResource IconLineFolder}" Style="{StaticResource LineIconPathStyle}"
+                                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="16" Height="16" Margin="0,0,7,0"/>
+                                                                <TextBlock Text="{Binding OpenCopyButtonLabel}" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+
+                                                        <!-- Restore a version -->
+                                                        <Button Style="{StaticResource OptionCTextActionButtonStyle}" Margin="0,0,8,0"
+                                                                IsEnabled="{Binding CanRestore}"
+                                                                AutomationProperties.Name="{Binding RestoreAutomationName}"
+                                                                Command="{Binding DataContext.OpenRestoreForTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Path Data="{StaticResource IconLineRestore}" Style="{StaticResource LineIconPathStyle}"
+                                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="16" Height="16" Margin="0,0,7,0"/>
+                                                                <TextBlock Text="Restore" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+
+                                                        <!-- History -->
+                                                        <Button Style="{StaticResource OptionCTextActionButtonStyle}"
+                                                                AutomationProperties.Name="{Binding HistoryAutomationName}"
+                                                                Command="{Binding DataContext.OpenHistoryForTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Path Data="{StaticResource IconLineHistory}" Style="{StaticResource LineIconPathStyle}"
+                                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="16" Height="16" Margin="0,0,7,0"/>
+                                                                <TextBlock Text="History" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </WrapPanel>
+
+                                                    <!-- Primary action -->
+                                                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                                                        <Button Style="{StaticResource BcaPrimaryButtonStyle}"
+                                                                IsEnabled="{Binding CanStartBackup}"
+                                                                Visibility="{Binding IsRunning, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                                                AutomationProperties.Name="{Binding BackUpButtonAutomationName}"
+                                                                Command="{Binding DataContext.StartTaskBackupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Path Data="{StaticResource IconLinePlay}" Style="{StaticResource LineIconPathStyle}"
+                                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="13" Height="13" Margin="0,0,8,0"/>
+                                                                <TextBlock Text="Back up now" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+
+                                                        <Button Style="{StaticResource BcaPrimaryButtonStyle}"
+                                                                IsEnabled="{Binding CanCancelRun}"
+                                                                Visibility="{Binding IsRunning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"
+                                                                AutomationProperties.Name="{Binding CancelButtonAutomationName}"
+                                                                Command="{Binding DataContext.CancelTaskRunCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="{Binding CancelButtonLabel}"/>
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                            <!-- 5. INLINE FOLDER & SETTINGS DISCLOSURE (Toggled by "19 folders ▾" or Header Double-Click) -->
+                                            <Border BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,2"
+                                                    Visibility="{Binding IsExpanded, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Task settings" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,0,10"/>
+
+                                                    <Grid Margin="0,0,0,12">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="20"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Grid.Column="0">
+                                                            <TextBlock Text="Destination" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                            <TextBlock Text="{Binding StorageDetailSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+
+                                                            <TextBlock Text="Exclusions" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                            <TextBlock Text="{Binding ExcludesSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                        </StackPanel>
+
+                                                        <StackPanel Grid.Column="2">
+                                                            <TextBlock Text="Schedule" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                            <TextBlock Text="{Binding ScheduleDetailSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+
+                                                            <TextBlock Text="Retention and mirror" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                            <TextBlock Text="{Binding RetentionDetailSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,2"/>
+                                                            <TextBlock Text="{Binding MirrorDetailSummary}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap"/>
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <TextBlock Text="{Binding Sources.Count, StringFormat='Folders · {0}'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,0,8"/>
+
+                                                    <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
+                                                        <ItemsControl ItemsSource="{Binding Sources}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="0,0,0,5">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="26"/>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Grid.Column="0" Text="{Binding Index, StringFormat='{}{0}.'}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Path}" FontSize="12.5" FontFamily="Consolas" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                                        <Button Grid.Column="2" Content="{Binding CopyButtonLabel}" Style="{StaticResource OptionCLinkButtonStyle}" FontSize="12" MinHeight="26" Padding="8,2"
+                                                                                AutomationProperties.Name="{Binding Path, StringFormat='Copy folder path {0}'}"
+                                                                                Command="{Binding DataContext.CopySourceFolderItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                CommandParameter="{Binding}"/>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+                        </StackPanel>
+
+                        <!-- RECENT ACTIVITY SECTION (Up to 3 Real History Entries, Omitted When Empty) -->
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasRecentActivity, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Activity" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TaskInk}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Command="{Binding ViewAllHistoryCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                        AutomationProperties.Name="View history">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="View all" FontSize="13.5" VerticalAlignment="Center"/>
+                                        <Path Data="{StaticResource IconLineArrowRight}" Style="{StaticResource LineIconPathStyle}"
+                                              Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding RecentActivityItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.OpenRecentActivityEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                Cursor="Hand" HorizontalContentAlignment="Stretch"
+                                                FocusVisualStyle="{StaticResource OptionCFocusVisual}"
+                                                AutomationProperties.Name="{Binding ActivityLabel, StringFormat='Inspect history entry: {0}'}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="ActivityBd" Background="Transparent" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,0,0,1" Padding="6,6">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ActivityBd" Property="Background" Value="{DynamicResource BcaHoverSurfaceBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="155"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding CompactTimeDisplay}" FontSize="13.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding ActivityLabel}" FontSize="14" Foreground="{DynamicResource BcaTextBodyBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Path Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path" BasedOn="{StaticResource LineIconPathStyle}">
+                                                                <Setter Property="Data" Value="{StaticResource IconLineCheckCircle}"/>
+                                                                <Setter Property="Stroke" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding ResultIconKind}" Value="Refresh">
+                                                                        <Setter Property="Data" Value="{StaticResource IconLineRefresh}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding ResultIconKind}" Value="Alert">
+                                                                        <Setter Property="Data" Value="{StaticResource IconLineAlertCircle}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding ResultTone}" Value="Info">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaActionLinkBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding ResultTone}" Value="Warning">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaWarningFgBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding ResultTone}" Value="Bad">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaDangerFgBrush}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding ResultTone}" Value="Neutral">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <TextBlock Text="{Binding ResultLabel}" Style="{StaticResource RecentResultTextStyle}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 2: STORAGE                                      -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=2}">
+                    <StackPanel Margin="30,24,30,24" MaxWidth="1000" HorizontalAlignment="Stretch">
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Storage" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Command="{Binding OpenRecoveryKitDialogCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Recovery Kit" Margin="0,0,14,0"
+                                        ToolTip="Export or import backup passwords"/>
+                                <Button Command="{Binding OpenRepositoryWizardCommand}" Style="{StaticResource OptionCLinkButtonStyle}" AutomationProperties.Name="Add storage">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconLinePlus}" Style="{StaticResource LineIconPathStyle}" Stroke="{DynamicResource BcaActionLinkBrush}" Width="14" Height="14" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Add storage" FontSize="14" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Retention Cleanup Preview / Approval Banner -->
+                        <Border Background="{DynamicResource BcaWarningBgBrush}" BorderBrush="{DynamicResource BcaWarningFgBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,16"
+                                Visibility="{Binding HasPendingCleanupPlan, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding CleanupPlanStatus, StringFormat='Cleanup review — {0}'}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaWarningFgBrush}"/>
+                                    <TextBlock Text="{Binding CleanupPlanReason}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" Margin="0,4,0,4" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding CleanupTargetCount, StringFormat='Expired backups queued for cleanup: {0}  ·  Plan ID: '}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}">
+                                        <Run Text="{Binding CleanupPlanId}"/>
+                                    </TextBlock>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Command="{Binding DismissCleanupPlanCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Cancel" Margin="0,0,10,0"/>
+                                    <Button Command="{Binding CommitCleanupCommand}" Style="{StaticResource BcaPrimaryButtonStyle}" Content="Approve cleanup"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="0">
+                            <StackPanel>
+                                <DataGrid ItemsSource="{Binding Repositories}" Style="{StaticResource BcaDataGridStyle}" RowHeight="50">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.1*" MinWidth="120" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Backend" Binding="{Binding BackendKind}" Width="88" MinWidth="80"/>
+                                        <DataGridTextColumn Header="Location" Binding="{Binding EndpointUri}" Width="1.8*" MinWidth="150" FontFamily="Consolas">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                        <DataGridTextColumn Header="Observed size" Binding="{Binding FormattedSize}" Width="105"/>
+                                        <DataGridTemplateColumn Header="Actions" Width="320">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Verify" FontSize="12.5" Margin="0,0,8,0"
+                                                                ToolTip="Check backup index and metadata"
+                                                                Command="{Binding DataContext.CheckRepositoryMetadataCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Check 10%" FontSize="12.5" Margin="0,0,8,0"
+                                                                ToolTip="Verify a 10% sample of stored data"
+                                                                Command="{Binding DataContext.CheckRepositorySubsetCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Preview cleanup" FontSize="12.5" Margin="0,0,8,0"
+                                                                ToolTip="Review expired versions"
+                                                                Command="{Binding DataContext.PreviewRepoCleanupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Remove" FontSize="12.5" Foreground="{DynamicResource BcaDangerFgBrush}"
+                                                                ToolTip="Unlink storage without deleting backup files"
+                                                                Command="{Binding DataContext.DeleteRepositoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock Text="No storage added"
+                                           Visibility="{Binding HasAnyRepositories, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource BcaTextSecondaryBrush}" FontSize="13.5" Margin="0,28,0,26"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 3: RESTORE FILES                                -->
+                <!-- ========================================================= -->
+                <Grid Grid.Row="1" Margin="28,22,28,22"
+                      Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=3}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,14">
+                        <Button Command="{Binding ReturnFromRestoreCommand}" Content="{Binding RestoreReturnLabel}"
+                                Style="{StaticResource OptionCLinkButtonStyle}" Margin="0,0,12,0"
+                                Visibility="{Binding HasRestoreReturnContext, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                        <TextBlock Text="Restore" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="1.05*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- LEFT: SNAPSHOT INVENTORY -->
+                        <Border Grid.Column="0" Style="{StaticResource BcaCardStyle}" Padding="18">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                                    <TextBlock Text="1. Select version" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,0,10"/>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="1.1*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox Grid.Column="0" ItemsSource="{Binding RestoreJobFilterOptions}" SelectedItem="{Binding SelectedRestoreJobFilter, Mode=TwoWay}"
+                                                  DisplayMemberPath="Label" Style="{StaticResource BcaComboBoxStyle}" ToolTip="Filter by backup task"/>
+                                        <Grid Grid.Column="2">
+                                            <TextBox Text="{Binding SnapshotSearchQuery, UpdateSourceTrigger=PropertyChanged}" Padding="10,0,28,0" Style="{StaticResource BcaTextBoxStyle}"/>
+                                            <TextBlock Text="Date or folder..." IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SnapshotSearchQuery}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Command="{Binding ClearSnapshotSearchCommand}" ToolTip="Clear filters"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BcaTextSecondaryBrush}"
+                                                    FontWeight="Bold" FontSize="13" Padding="6,2" Cursor="Hand" Content="×"
+                                                    Visibility="{Binding SnapshotSearchQuery, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                                        </Grid>
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Command="{Binding BrowseSelectedSnapshotCommand}"
+                                                IsEnabled="{Binding IsBrowsingSnapshot, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
+                                                Style="{StaticResource BcaSecondaryButtonStyle}" Content="Browse files" Margin="0,0,10,0"/>
+                                        <Button Command="{Binding LoadWorkspaceSnapshotsCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Refresh"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Grid Grid.Row="1">
+                                    <DataGrid ItemsSource="{Binding WorkspaceSnapshots}" SelectedItem="{Binding SelectedWorkspaceSnapshot, Mode=TwoWay}"
+                                              MouseDoubleClick="OnSnapshotRowDoubleClick"
+                                              Style="{StaticResource BcaDataGridStyle}" RowHeight="42">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Backup date" Binding="{Binding FormattedTime}" Width="142" MinWidth="136" FontWeight="SemiBold"/>
+                                            <DataGridTextColumn Header="Type" Binding="{Binding CompletenessLabel}" Width="86" MinWidth="82"/>
+                                            <DataGridTextColumn Header="Size" Binding="{Binding SizeSummary}" Width="76" MinWidth="68"/>
+                                            <DataGridTextColumn Header="Folders" Binding="{Binding PathsSummary}" Width="*" MinWidth="80">
+                                                <DataGridTextColumn.ElementStyle>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                                    </Style>
+                                                </DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+
+                                    <TextBlock Text="No matching versions"
+                                               Visibility="{Binding HasAnySnapshots, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource BcaTextSecondaryBrush}"
+                                               FontSize="13" TextWrapping="Wrap" Margin="20"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- RIGHT: FILE TREE + DESTINATION + REVIEW -->
+                        <Border Grid.Column="2" Style="{StaticResource BcaCardStyle}" Padding="18">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="2. Files and destination" Style="{StaticResource BcaSectionTitleStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Button Grid.Column="1" Command="{Binding ClearSnapshotSelectionCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                Content="Clear selection" IsEnabled="{Binding HasAnySnapshotTreeEntries}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding SnapshotSelectionSummary}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaActionLinkBrush}" Margin="0,2,0,3"/>
+                                    <TextBlock Text="{Binding SnapshotBrowserStatus}" Style="{StaticResource BcaSubtitleStyle}" TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <Border Grid.Row="1" Background="{DynamicResource BcaCanvasBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,6"
+                                              Visibility="{Binding HasAnySnapshotTreeEntries, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                            <TextBox Text="{Binding SnapshotTreeSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Filter files in snapshot"
+                                                     Padding="10,0,28,0" Height="30" Style="{StaticResource BcaTextBoxStyle}"/>
+                                            <TextBlock Text="Filter files..." IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SnapshotTreeSearchQuery}" Value="">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Command="{Binding ClearSnapshotTreeSearchCommand}" ToolTip="Clear file filter"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BcaTextSecondaryBrush}"
+                                                    FontWeight="Bold" FontSize="13" Padding="6,1" Cursor="Hand" Content="×"
+                                                    Visibility="{Binding SnapshotTreeSearchQuery, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                                        </Grid>
+
+                                        <TreeView Grid.Row="1" ItemsSource="{Binding SnapshotTreeRoots}" Background="Transparent" BorderThickness="0">
+                                            <TreeView.ItemContainerStyle>
+                                                <Style TargetType="TreeViewItem">
+                                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                                    <Setter Property="Visibility" Value="{Binding IsVisibleInFilter, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                                    <Setter Property="Padding" Value="2,3"/>
+                                                </Style>
+                                            </TreeView.ItemContainerStyle>
+                                            <TreeView.ItemTemplate>
+                                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                                    <StackPanel Orientation="Horizontal" Margin="2">
+                                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <Path Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                            <Path.Style>
+                                                                <Style TargetType="Path">
+                                                                    <Setter Property="Data" Value="{StaticResource IconFile}"/>
+                                                                    <Setter Property="Fill" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                                            <Setter Property="Data" Value="{StaticResource IconFolder}"/>
+                                                                            <Setter Property="Fill" Value="{DynamicResource BcaActionLinkBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Path.Style>
+                                                        </Path>
+                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding FormattedSize, StringFormat='  {0}'}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </HierarchicalDataTemplate>
+                                            </TreeView.ItemTemplate>
+                                        </TreeView>
+
+                                        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20"
+                                                    Visibility="{Binding HasAnySnapshotTreeEntries, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}">
+                                            <TextBlock Text="Double-click a version or browse its files."
+                                                       FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                                            <Button Command="{Binding BrowseSelectedSnapshotCommand}"
+                                                    Style="{StaticResource OptionCLinkButtonStyle}" Content="Browse files"
+                                                    HorizontalAlignment="Center" Margin="0,8,0,0"
+                                                    Visibility="{Binding SelectedWorkspaceSnapshot, Converter={x:Static vm:ObjectNotNullToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                                    <!-- Partial Snapshot Warning -->
+                                    <Border Background="{DynamicResource BcaWarningBgBrush}" BorderBrush="{DynamicResource BcaWarningFgBrush}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,0,10"
+                                            Visibility="{Binding HasSelectedRestorePartialWarning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                        <TextBlock Text="{Binding SelectedRestorePartialWarning}" Foreground="{DynamicResource BcaWarningFgBrush}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    </Border>
+
+                                    <!-- Pre-Restore Review Summary -->
+                                    <TextBlock Text="{Binding SelectedRestoreReviewSummary}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                    <TextBlock Text="New folder" Style="{StaticResource BcaFieldLabelStyle}"/>
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding QuickRestoreTargetDir, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Restore destination folder"
+                                                 Style="{StaticResource BcaTextBoxStyle}" Margin="0,0,8,0"/>
+                                        <Button Grid.Column="1" Command="{Binding BrowseQuickRestoreFolderCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Browse" Margin="0,0,6,0"/>
+                                        <Button Grid.Column="2" Command="{Binding GenerateSafeQuickRestoreFolderCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="New folder"/>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Command="{Binding ExecuteQuickRestoreCommand}" Style="{StaticResource BcaPrimaryButtonStyle}"
+                                                Content="Restore files" AutomationProperties.Name="Restore selected backup version now"/>
+                                        <Button Grid.Column="1" Command="{Binding OpenQuickRestoredFolderCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                Content="Open folder" Margin="12,0,0,0"
+                                                AutomationProperties.Name="Open restored folder in Explorer"
+                                                Visibility="{Binding HasSucceededQuickRestore, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 4: REPORTS                                      -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=4}">
+                    <StackPanel Margin="30,24,30,24" MaxWidth="1000" HorizontalAlignment="Stretch">
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Reports" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Command="{Binding ExportDiagnosticsCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Export logs" Margin="0,0,14,0"/>
+                                <Button Command="{Binding ExportWeeklyReportCommand}" Style="{StaticResource BcaPrimaryButtonStyle}" Content="Save weekly report"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Filter Strip -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="16,12" Margin="0,0,0,16">
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,4">
+                                    <TextBlock Text="Period" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding RangeOptions}" SelectedItem="{Binding SelectedRangeOption}" DisplayMemberPath="Label" Width="130" Style="{StaticResource BcaComboBoxStyle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,4">
+                                    <TextBlock Text="Storage" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding RepositoryFilterOptions}" SelectedItem="{Binding SelectedRepositoryFilter}" DisplayMemberPath="Label" Width="170" Style="{StaticResource BcaComboBoxStyle}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,4">
+                                    <TextBlock Text="Zone" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding TimezoneOptions}" SelectedItem="{Binding SelectedTimezone}" Width="130" Style="{StaticResource BcaComboBoxStyle}"/>
+                                </StackPanel>
+                                <CheckBox IsChecked="{Binding MeasureWholePipeline}" Style="{StaticResource BcaToggleSwitchStyle}"
+                                          Content="Include mirror and cleanup" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                            </WrapPanel>
+                        </Border>
+
+                        <!-- Export Notification -->
+                        <Border Background="{DynamicResource BcaSuccessBgBrush}" BorderBrush="{DynamicResource BcaSuccessFgBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,16"
+                                Visibility="{Binding ExportNotification, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding ExportNotification}" Foreground="{DynamicResource BcaSuccessFgBrush}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Button Grid.Column="1" Command="{Binding DismissExportNotificationCommand}" ToolTip="Dismiss notification" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BcaSuccessFgBrush}" FontWeight="Bold" FontSize="14" Padding="6,2" Cursor="Hand" Content="×"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Chart 1: Daily Scheduled Outcomes -->
+                        <Border Style="{StaticResource BcaCardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Backup outcomes" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,12,0"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource BcaSuccessFgBrush}" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding DailySuccessSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,12,0"/>
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource BcaWarningFgBrush}" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding DailyPartialSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,12,0"/>
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource BcaDangerFgBrush}" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding DailyFailedSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,12,0"/>
+                                        <Border Width="8" Height="8" CornerRadius="2" Background="#94A3B8" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{Binding DailyMissedSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding AnalyticsCoverageSummary}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource BcaActionLinkBrush}" Margin="0,0,12,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding DailyOtherSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                </Grid>
+
+                                <Border Background="{DynamicResource BcaCanvasBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" Height="164" CornerRadius="8" Padding="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0" Width="28" Margin="0,0,6,18"
+                                              Visibility="{Binding HasAnyDailyData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Text="{Binding DailyChartMaxLabel}" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                            <TextBlock Grid.Row="1" Text="{Binding DailyChartMidLabel}" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="2" Text="0" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                        </Grid>
+                                        <Grid Grid.Column="1">
+                                            <ItemsControl ItemsSource="{Binding DailyOutcomeBars}" VerticalAlignment="Bottom"
+                                                          Visibility="{Binding HasAnyDailyData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel VerticalAlignment="Bottom" Margin="2,0" ToolTip="{Binding ToolTipText}">
+                                                            <Border Background="{DynamicResource BcaTextSecondaryBrush}" Height="{Binding MissedHeight}" Width="12" CornerRadius="2,2,0,0"/>
+                                                            <Border Background="{DynamicResource BcaDangerFgBrush}" Height="{Binding FailedHeight}" Width="12"/>
+                                                            <Border Background="{DynamicResource BcaWarningFgBrush}" Height="{Binding PartialHeight}" Width="12"/>
+                                                            <Border Background="{DynamicResource BcaSuccessFgBrush}" Height="{Binding SuccessHeight}" Width="12" CornerRadius="2,2,0,0"/>
+                                                            <Border Background="{DynamicResource BcaBorderBrush}" Height="{Binding PlaceholderHeight}" Width="12" CornerRadius="2"/>
+                                                            <TextBlock Text="{Binding AxisLabel}" FontSize="9.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="No scheduled backups this period"
+                                                       Visibility="{Binding HasAnyDailyData, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Chart 2: Storage Space Used Over Time -->
+                        <Border Style="{StaticResource BcaCardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Storage usage" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,14,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding RepositoryAnalyticsHeader}" FontSize="12.5" Foreground="{DynamicResource BcaActionLinkBrush}" FontWeight="Medium" TextWrapping="Wrap"/>
+                                </Grid>
+                                <TextBlock Text="{Binding RepositorySizeMethodNote}" Style="{StaticResource BcaSubtitleStyle}" Margin="0,0,0,12"/>
+
+                                <Border Background="{DynamicResource BcaCanvasBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" Height="154" CornerRadius="8" Padding="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0" Width="52" Margin="0,0,8,18"
+                                              Visibility="{Binding HasAnySizeData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Text="{Binding SizeChartMaxLabel}" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                            <TextBlock Grid.Row="1" Text="{Binding SizeChartMidLabel}" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="2" Text="0 B" FontSize="10" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                        </Grid>
+                                        <Grid Grid.Column="1">
+                                            <ItemsControl ItemsSource="{Binding SizeObservationBars}" VerticalAlignment="Bottom"
+                                                          Visibility="{Binding HasAnySizeData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel VerticalAlignment="Bottom" Margin="2,0" ToolTip="{Binding ToolTipText}">
+                                                            <Border Height="{Binding BarHeight}" Width="12" CornerRadius="2,2,0,0">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="{DynamicResource BcaBorderBrush}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasObservation}" Value="True">
+                                                                                <Setter Property="Background" Value="{DynamicResource BcaActionLinkBrush}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding AxisLabel}" FontSize="9.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="No storage observations this period"
+                                                       Visibility="{Binding HasAnySizeData, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Chart 3: Average Duration -->
+                        <Border Style="{StaticResource BcaCardStyle}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Average duration" Style="{StaticResource BcaSectionTitleStyle}"/>
+                                <TextBlock Text="{Binding AnalyticsDurationSubtitle}" Style="{StaticResource BcaSubtitleStyle}" Margin="0,2,0,12"/>
+                                <Grid MinHeight="80">
+                                    <ItemsControl ItemsSource="{Binding JobDurationBars}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,10" ToolTip="{Binding ToolTipText}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="200"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="170"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{Binding JobName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    <Border Grid.Column="1" Background="{DynamicResource BcaDividerBrush}" Height="8" CornerRadius="4" VerticalAlignment="Center" Margin="12,0">
+                                                        <Border Background="{DynamicResource BcaActionLinkBrush}" HorizontalAlignment="Left" Width="{Binding BarWidth}" CornerRadius="4"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding FormattedDuration}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaActionLinkBrush}" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding SamplesSubtitle}" FontSize="11" Foreground="{DynamicResource BcaTextSecondaryBrush}" HorizontalAlignment="Right"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="No completed backups this period"
+                                               Visibility="{Binding HasAnyDurationSamples, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Detailed Evidence Records -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="0">
+                            <StackPanel>
+                                <TextBlock Text="Backup details" Style="{StaticResource BcaSectionTitleStyle}" Margin="20,16,20,12"/>
+                                <DataGrid ItemsSource="{Binding AnalyticsEvidenceRows}" Style="{StaticResource BcaDataGridStyle}" RowHeight="38" MaxHeight="260">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Date and time" Binding="{Binding DateTimeLocal}" Width="135" MinWidth="130"/>
+                                        <DataGridTextColumn Header="Task" Binding="{Binding JobName}" Width="*" MinWidth="130"/>
+                                        <DataGridTextColumn Header="Trigger" Binding="{Binding ModeLabel}" Width="105"/>
+                                        <DataGridTextColumn Header="Backup" Binding="{Binding BackupResult}" Width="85"/>
+                                        <DataGridTextColumn Header="Copy" Binding="{Binding MirrorResult}" Width="85"/>
+                                        <DataGridTextColumn Header="Cleanup" Binding="{Binding RetentionResult}" Width="85"/>
+                                        <DataGridTextColumn Header="Version" Binding="{Binding SnapshotId}" Width="85" FontFamily="Consolas"/>
+                                        <DataGridTextColumn Header="Duration" Binding="{Binding DurationFormatted}" Width="80"/>
+                                        <DataGridTextColumn Header="Added" Binding="{Binding PackedAddedFormatted}" Width="90"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 5: HISTORY                                      -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=5}">
+                    <StackPanel Margin="30,24,30,24" MaxWidth="1000" HorizontalAlignment="Stretch">
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Command="{Binding ReturnFromHistoryCommand}" Content="{Binding HistoryReturnLabel}"
+                                        Style="{StaticResource OptionCLinkButtonStyle}" Margin="0,0,12,0"
+                                        Visibility="{Binding HasHistoryReturnContext, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                <TextBlock Text="History" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Command="{Binding ExportDiagnosticsCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                    Content="Export logs" AutomationProperties.Name="Export diagnostics"/>
+                        </Grid>
+
+                        <!-- Filter Strip -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="16,10" Margin="0,0,0,14">
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,4">
+                                    <TextBlock Text="Task" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding HistoryJobFilterOptions}" SelectedItem="{Binding SelectedHistoryJobFilter, Mode=TwoWay}"
+                                              DisplayMemberPath="Label" Width="185" Style="{StaticResource BcaComboBoxStyle}"
+                                              AutomationProperties.Name="Filter history by task"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,4">
+                                    <TextBlock Text="Range" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding HistoryRangeOptions}" SelectedItem="{Binding SelectedHistoryRangeOption, Mode=TwoWay}"
+                                              DisplayMemberPath="Label" Width="125" Style="{StaticResource BcaComboBoxStyle}"
+                                              AutomationProperties.Name="Filter history by date range"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,4">
+                                    <TextBlock Text="Result" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <ComboBox ItemsSource="{Binding HistoryResultFilterOptions}" SelectedItem="{Binding SelectedHistoryResultFilter, Mode=TwoWay}"
+                                              DisplayMemberPath="Label" Width="155" Style="{StaticResource BcaComboBoxStyle}"
+                                              AutomationProperties.Name="Filter history by result"/>
+                                </StackPanel>
+
+                                <Button Command="{Binding ClearHistoryFilterCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Clear filters"
+                                        VerticalAlignment="Center" Margin="0,0,0,4"
+                                        AutomationProperties.Name="Clear history filter"
+                                        Visibility="{Binding HasActiveHistoryFilter, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                            </WrapPanel>
+                        </Border>
+
+                        <!-- Newest-First History Table -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="0" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DataGrid ItemsSource="{Binding HistoryRows}" SelectedItem="{Binding SelectedHistoryRow, Mode=TwoWay}"
+                                          Style="{StaticResource BcaDataGridStyle}" RowHeight="42" MaxHeight="320">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Scheduled" Binding="{Binding ScheduledDisplay}" Width="135" MinWidth="120"/>
+                                        <DataGridTextColumn Header="Started" Binding="{Binding StartedDisplay}" Width="135" MinWidth="120"/>
+                                        <DataGridTextColumn Header="Task" Binding="{Binding TaskName}" Width="1.1*" MinWidth="115" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Type" Binding="{Binding TriggerKind}" Width="90" MinWidth="80"/>
+                                        <DataGridTemplateColumn Header="Status" Width="130" MinWidth="115">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding ResultLabel}" Style="{StaticResource RecentResultTextStyle}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Duration" Binding="{Binding ElapsedDisplay}" Width="75" MinWidth="65"/>
+                                        <DataGridTextColumn Header="Summary" Binding="{Binding Explanation}" Width="1.7*" MinWidth="160">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock Text="No matching entries"
+                                           Visibility="{Binding HasAnyHistoryRows, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource BcaTextSecondaryBrush}" FontSize="13" Margin="0,24,0,20"/>
+
+                                <Border BorderBrush="{DynamicResource BcaDividerBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding HistoryPaginationSummary}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Command="{Binding LoadMoreHistoryCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Load more"
+                                                AutomationProperties.Name="Load more history entries"
+                                                Visibility="{Binding HistoryHasMore, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Selected History Run Details -->
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="20,16"
+                                Visibility="{Binding SelectedHistoryRow, Converter={x:Static vm:ObjectNotNullToVisibilityConverter.Instance}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Run details" Style="{StaticResource BcaSectionTitleStyle}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.Explanation}" FontSize="13.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Command="{Binding ExecuteHistoryNextActionCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                Content="{Binding SelectedHistoryRow.PrimaryNextActionLabel}" Margin="0,0,12,0"
+                                                Visibility="{Binding SelectedHistoryRow.HasNextAction, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                        <Button Command="{Binding CopySelectedHistoryDetailsCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                Content="Copy details" AutomationProperties.Name="Copy sanitized run details"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}" Margin="0,0,0,12"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="18"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="18"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Scheduled" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.ScheduledDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,2,0,10"/>
+
+                                        <TextBlock Text="Runs" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.AttemptsSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Time" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.TimeRangeDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,2,0,10"/>
+
+                                        <TextBlock Text="Version" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.SnapshotRefDisplay}" FontSize="12.5" FontFamily="Consolas" Foreground="{DynamicResource BcaTextBodyBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Steps" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.OrderedPhasesSummary}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,10"/>
+
+                                        <TextBlock Text="Notes" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding SelectedHistoryRow.ResultNoteDisplay}" FontSize="12.5" Foreground="{DynamicResource BcaTextBodyBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ========================================================= -->
+                <!-- WORKSPACE 6: SETTINGS (Theme, Quick Setup, Recovery Kit)  -->
+                <!-- ========================================================= -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedTabIndex, Converter={x:Static vm:IndexEqualsToVisibilityConverter.Instance}, ConverterParameter=6}">
+                    <StackPanel Margin="30,24,30,24" MaxWidth="920" HorizontalAlignment="Stretch">
+                        <TextBlock Text="Settings" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,0,16"/>
+
+                        <Border Style="{StaticResource BcaCardStyle}" Padding="22,8">
+                            <StackPanel>
+                                <!-- Appearance / Theme -->
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Theme" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="{DynamicResource BcaSubtleSurfaceBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton GroupName="SettingsThemeMode" Content="Light"
+                                                         Style="{StaticResource OptionCSegmentedRadioStyle}"
+                                                         IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                                                         Command="{Binding SetLightThemeCommand}"
+                                                         AutomationProperties.Name="Switch to Light theme"/>
+                                            <RadioButton GroupName="SettingsThemeMode" Content="Dark"
+                                                         Style="{StaticResource OptionCSegmentedRadioStyle}"
+                                                         IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                                         Command="{Binding SetDarkThemeCommand}"
+                                                         AutomationProperties.Name="Switch to Dark theme"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- Quick Setup -->
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Quick Setup" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Command="{Binding OpenQuickSetupCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                            Content="Open" AutomationProperties.Name="Open Quick Setup" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- Recovery Kit -->
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Recovery Kit" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                        <TextBlock Text="Export or import passwords." FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Command="{Binding OpenRecoveryKitDialogCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                            Content="Open" AutomationProperties.Name="Open Recovery Kit" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- Diagnostics -->
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Diagnostics" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                        <TextBlock Text="Support logs and service status." FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Command="{Binding ExportDiagnosticsCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                            Content="Export logs" AutomationProperties.Name="Export logs" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- Background Service -->
+                                <Grid Margin="0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock Text="Backup service" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                        <TextBlock Text="{Binding ServiceConnectionFooterLabel}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Command="{Binding OpenWindowsServicesCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                Content="Open Services" Margin="0,0,10,0" AutomationProperties.Name="Open Windows Services"/>
+                                        <Button Command="{Binding CheckWorkerConnectionCommand}" Style="{StaticResource BcaPrimaryButtonStyle}"
+                                                Content="Retry" AutomationProperties.Name="Reconnect to background service"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- App Version & GitHub Releases Updates -->
+                                <StackPanel Margin="0,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Updates" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                                <TextBlock Text="{Binding AppVersionDisplay}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="8,1,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource BcaTextSecondaryBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasUpdateAvailable}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BcaActionLinkBrush}"/>
+                                                                <Setter Property="FontWeight" Value="Medium"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding UpdateReleaseNotes}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Visibility="{Binding UpdateReleaseNotes, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Command="{Binding OpenUpdateReleasePageCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                    Content="Notes" Margin="0,0,10,0" AutomationProperties.Name="Open GitHub release notes"
+                                                    Visibility="{Binding HasUpdateAvailable, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                            <Button Command="{Binding OpenUpdateDownloadCommand}" Style="{StaticResource BcaPrimaryButtonStyle}"
+                                                    Content="Download" Margin="0,0,10,0" AutomationProperties.Name="Download newer installer"
+                                                    Visibility="{Binding HasUpdateAvailable, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
+                                            <Button Command="{Binding CheckForUpdatesCommand}"
+                                                    IsEnabled="{Binding IsCheckingForUpdates, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
+                                                    Style="{StaticResource BcaSecondaryButtonStyle}" Content="Check for updates"
+                                                    AutomationProperties.Name="Check for updates"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- ================================================================= -->
+        <!-- SINGLE FULL-WIDTH BOTTOM STATUS BAR (Connection, Zone, Updated)   -->
+        <!-- ================================================================= -->
+        <Border Grid.Row="1" Background="{DynamicResource BcaSidebarBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,1,0,0" Padding="14,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Command="{Binding OpenStatusBarActionCommand}"
+                        ToolTip="Open service settings or reconnect"
+                        AutomationProperties.Name="Service connection status"
+                        Cursor="Hand" VerticalAlignment="Center" FocusVisualStyle="{StaticResource OptionCFocusVisual}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="StatusBd" Background="Transparent" CornerRadius="4" Padding="6,3">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource BcaDangerFgBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsServiceConnected}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding ServiceConnectionFooterLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="StatusBd" Property="Background" Value="{DynamicResource BcaHoverSurfaceBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding FooterTimeZoneLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  " FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding FooterUpdatedLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <Button Command="{Binding CheckWorkerConnectionCommand}"
+                            Style="{StaticResource OptionCQuietIconButtonStyle}"
+                            MinWidth="24" MinHeight="24" Padding="4"
+                            ToolTip="Refresh status (F5 or Ctrl+R)"
+                            AutomationProperties.Name="Refresh service status">
+                        <Path Data="{StaticResource IconLineRefresh}" Style="{StaticResource LineIconPathStyle}"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Width="13" Height="13"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

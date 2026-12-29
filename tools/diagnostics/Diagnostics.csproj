@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ResticDesktop.UI\ResticDesktop.UI.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Storage\ResticDesktop.Storage.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Core\ResticDesktop.Core.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Engine\ResticDesktop.Engine.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Worker\ResticDesktop.Worker.csproj" />
+  </ItemGroup>
+</Project>

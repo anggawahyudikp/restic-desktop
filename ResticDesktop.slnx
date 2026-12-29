@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ResticDesktop.Core/ResticDesktop.Core.csproj" />
+    <Project Path="src/ResticDesktop.Engine/ResticDesktop.Engine.csproj" />
+    <Project Path="src/ResticDesktop.Storage/ResticDesktop.Storage.csproj" />
+    <Project Path="src/ResticDesktop.UI/ResticDesktop.UI.csproj" />
+    <Project Path="src/ResticDesktop.Worker/ResticDesktop.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ResticDesktop.Tests/ResticDesktop.Tests.csproj" />
+  </Folder>
+</Solution>

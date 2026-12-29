@@ -1,0 +1,11 @@
+Restic Desktop 1.2.1
+
+What's new
+- Direct NAS backup without mapping a drive letter
+- Automatic conversion of mapped drives to network paths
+- Built-in Test access check and encrypted network credentials
+- Check for updates via GitHub Releases in Settings
+- Refined minimalist interface, Dark Mode, and History view
+
+Upgrade note
+Your existing tasks, encrypted credentials, and backup history are preserved automatically.

@@ -1,0 +1,254 @@
+<Window x:Class="ResticDesktop.UI.Views.QuickSetupDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ResticDesktop.UI.ViewModels"
+        Title="Quick Setup - Restic Desktop" Height="620" Width="760" MinHeight="520" MinWidth="640"
+        Icon="pack://application:,,,/ResticDesktop.UI;component/Assets/ResticDesktop.ico"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Arial"
+        Background="{DynamicResource BcaCanvasBrush}">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/Icons.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/ResticDesktop.UI;component/Themes/MyBcaTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Window.DataContext>
+        <vm:QuickSetupViewModel/>
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- HEADER (Clean Native Title Bar, Hairline Divider) -->
+        <Border Grid.Row="0" Background="{DynamicResource BcaCardBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,0,0,1" Padding="24,16">
+            <StackPanel>
+                <TextBlock Text="Quick Setup" Foreground="{DynamicResource BcaTextPrimaryBrush}" FontSize="17" FontWeight="SemiBold"/>
+            </StackPanel>
+        </Border>
+
+        <!-- BODY (Clean White Canvas Separated by Hairline Rules) -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,20">
+
+                <!-- STEP 1: WHAT TO PROTECT -->
+                <StackPanel Margin="0,0,0,18">
+                    <TextBlock Text="1. Source" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,0,3"/>
+
+                    <TextBlock Text="Folder" Style="{StaticResource BcaFieldLabelStyle}"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding SourceFolderPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}" Margin="0,0,8,0"/>
+                        <Button Grid.Column="1" Command="{Binding BrowseSourceFolderCommand}" Style="{StaticResource BcaSecondaryButtonStyle}" Content="Browse"/>
+                    </Grid>
+                    <TextBlock Text="{Binding SourceConvertedNotice}" FontSize="11.5" Foreground="{DynamicResource BcaActionLinkBrush}" Margin="0,0,0,8"
+                               Visibility="{Binding SourceConvertedNotice, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+
+                    <!-- Contextual Network Credentials (shown only when a UNC \\server\share path is used) -->
+                    <Border Background="{DynamicResource BcaSubtleSurfaceBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,6,0,12"
+                            Visibility="{Binding IsNetworkSource, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <TextBlock Text="Network credentials" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                <TextBlock Text="  ·  Optional" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Username" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,0,4"/>
+                                    <TextBox Text="{Binding NetworkUsername, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Password" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,0,4"/>
+                                    <PasswordBox x:Name="QuickNasPasswordBox" PasswordChanged="OnNasPasswordChanged" Style="{StaticResource BcaPasswordBoxStyle}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Domain" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,0,4"/>
+                                    <TextBox Text="{Binding NetworkDomain, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Command="{Binding TestSourceAccessCommand}"
+                                        IsEnabled="{Binding IsTestingSourceAccess, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
+                                        Style="{StaticResource BcaSecondaryButtonStyle}" Content="Test access" Padding="12,5" FontSize="12"/>
+                                <TextBlock Grid.Column="1" Text="{Binding SourceTestMessage}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding SourceTestMessage, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource BcaDangerFgBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SourceTestSucceeded}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource BcaSuccessFgBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Task name" Style="{StaticResource BcaFieldLabelStyle}" Margin="0,6,0,5"/>
+                    <TextBox Text="{Binding PlanName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}"/>
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource BcaBorderBrush}" Margin="0,0,0,18"/>
+
+                <!-- STEP 2: WHERE TO SAVE BACKUPS -->
+                <StackPanel Margin="0,0,0,18">
+                    <TextBlock Text="2. Destination" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,0,3"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <RadioButton Content="New local storage" IsChecked="{Binding UseNewLocalStorage, Mode=TwoWay}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,20,0"/>
+                        <RadioButton Content="Existing storage" IsChecked="{Binding UseExistingStorage, Mode=TwoWay}" IsEnabled="{Binding HasExistingStorage}" FontSize="12.5" FontWeight="SemiBold"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding UseNewLocalStorage, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <TextBlock Text="Folder" Style="{StaticResource BcaFieldLabelStyle}"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding NewStorageFolderPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Command="{Binding BrowseDestinationFolderCommand}" Style="{StaticResource BcaSecondaryButtonStyle}" Content="Browse"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="1.2*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Storage name" Style="{StaticResource BcaFieldLabelStyle}"/>
+                                <TextBox Text="{Binding NewStorageName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Encryption password" Style="{StaticResource BcaFieldLabelStyle}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding BackupPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}" FontFamily="Consolas" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="1" Command="{Binding GeneratePasswordCommand}" Style="{StaticResource BcaOutlineButtonStyle}" Content="Generate" Padding="10,7" Margin="0,0,6,0" ToolTip="Generate a strong passphrase"/>
+                                    <Button Grid.Column="2" Command="{Binding CopyPasswordCommand}" Style="{StaticResource BcaOutlineButtonStyle}" Content="Copy" Padding="10,7" ToolTip="Copy password to clipboard"/>
+                                </Grid>
+                                <TextBlock Text="{Binding PasswordCopiedNotice}" FontSize="11.5" Foreground="{DynamicResource BcaSuccessFgBrush}" FontWeight="SemiBold" Margin="0,4,0,0"
+                                           Visibility="{Binding PasswordCopiedNotice, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Background="{DynamicResource BcaWarningBgBrush}" BorderBrush="{DynamicResource BcaWarningFgBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="{StaticResource IconWarning}" Fill="{DynamicResource BcaWarningFgBrush}" Width="13" Height="13" Stretch="Uniform" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Column="1" Text="Save this password securely. You need it to restore files."
+                                           FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BcaWarningFgBrush}" TextWrapping="Wrap"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding UseExistingStorage, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <TextBlock Text="Storage" Style="{StaticResource BcaFieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding ExistingStorageLocations}" SelectedItem="{Binding SelectedExistingStorage, Mode=TwoWay}"
+                                  DisplayMemberPath="DisplayText" Style="{StaticResource BcaComboBoxStyle}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource BcaBorderBrush}" Margin="0,0,0,18"/>
+
+                <!-- STEP 3: SCHEDULE & RETENTION -->
+                <StackPanel>
+                    <TextBlock Text="3. Schedule" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,0,10"/>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="1.2*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Frequency" Style="{StaticResource BcaFieldLabelStyle}"/>
+                            <ComboBox ItemsSource="{Binding FrequencyOptions}" SelectedItem="{Binding SelectedFrequency, Mode=TwoWay}"
+                                      DisplayMemberPath="Label" Style="{StaticResource BcaComboBoxStyle}"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" IsEnabled="{Binding IsScheduleActive}">
+                            <TextBlock Text="Run time" Style="{StaticResource BcaFieldLabelStyle}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="18"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Grid.Column="0" ItemsSource="{Binding HourOptions}" SelectedItem="{Binding SelectedHour, Mode=TwoWay}" Style="{StaticResource BcaComboBoxStyle}"/>
+                                <TextBlock Grid.Column="1" Text=":" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding SelectedMinute, Mode=TwoWay}" Style="{StaticResource BcaComboBoxStyle}"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Retention" Style="{StaticResource BcaFieldLabelStyle}"/>
+                            <ComboBox ItemsSource="{Binding RetentionOptions}" SelectedItem="{Binding SelectedRetention, Mode=TwoWay}"
+                                      DisplayMemberPath="Label" Style="{StaticResource BcaComboBoxStyle}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox IsChecked="{Binding RunFirstBackupNow, Mode=TwoWay}" Style="{StaticResource BcaToggleSwitchStyle}"
+                              Content="Back up after saving"/>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- FOOTER -->
+        <Border Grid.Row="2" Background="{DynamicResource BcaSubtleSurfaceBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" Foreground="{Binding StatusColor}" FontWeight="Medium" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0"/>
+
+                <Button Grid.Column="1" Content="Cancel" IsCancel="True" Click="OnCancelClick" Style="{StaticResource BcaOutlineButtonStyle}" Margin="0,0,8,0"/>
+                <Button Grid.Column="2" Command="{Binding FinishQuickSetupCommand}" IsDefault="True"
+                        IsEnabled="{Binding IsSaving, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
+                        Content="Save task" Style="{StaticResource BcaPrimaryButtonStyle}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

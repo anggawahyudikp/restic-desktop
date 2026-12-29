@@ -1,0 +1,76 @@
+{
+  "document_version": "0.4",
+  "status": "DRAFT_FOR_DISCUSSION_NOT_IMPLEMENTATION_AUTHORIZATION",
+  "date": "2026-11-12",
+  "requirements": 155,
+  "backend_contracts": 10,
+  "core_acceptance_cases": 44,
+  "implementation_tests_run": false,
+  "application_implemented": false,
+  "remote_systems_accessed": false,
+  "files": [
+    {
+      "name": "START_HERE.md",
+      "sha256": "9e4d263cd7a24173771c3cfb4ffa79a1d347b4228a803ef54ff32bace245a657",
+      "words": 707
+    },
+    {
+      "name": "PRD.md",
+      "sha256": "ec5370ce66ab356d14a42bd2f5b8d34ca4fcb17de18e61cd347c2c6ae34b5d75",
+      "words": 6524
+    },
+    {
+      "name": "DECISIONS.md",
+      "sha256": "4f139afdef29823a98ed4e9363daedeec6ed9276d35996397bf66ed75322bd66",
+      "words": 653
+    },
+    {
+      "name": "ARCHITECTURE.md",
+      "sha256": "bec1cbf810f80469b115b4d1a272ac5b4f2b8ee65718214c93bb6040a9feb571",
+      "words": 1763
+    },
+    {
+      "name": "UI_SPEC.md",
+      "sha256": "b85107afd50967689fead27f622ae57c9b9e4455cfbc28e8bddff6de657052bd",
+      "words": 1336
+    },
+    {
+      "name": "UI_DESIGN_BRIEF.md",
+      "sha256": "f4356ec51524b483556a1a71c6cc5858b11e1659b8cb0360a21cc61675df7610",
+      "words": 1702
+    },
+    {
+      "name": "ANALYTICS_SPEC.md",
+      "sha256": "a78c54a58d7126a0f4075bca3282cbe6ad8b7a6ef562cc290557f02018c49de3",
+      "words": 1534
+    },
+    {
+      "name": "ACCEPTANCE_AND_AUDIT.md",
+      "sha256": "c7d50dcb75fd0ec39b267c756eeed1052dfa15c1890de64daf8a1ddacad0164a",
+      "words": 2130
+    },
+    {
+      "name": "REQUIREMENTS_INDEX.md",
+      "sha256": "a800dbe93846b15a82d26c728902644ba4b829db4c08b5c9f9e75719efb13864",
+      "words": 4894
+    },
+    {
+      "name": "CHANGELOG.md",
+      "sha256": "f58fcb10ebc06a8e2f97c8f7d9574e306f11e6a2d17747c640a59343c34b5c8d",
+      "words": 312
+    }
+  ],
+  "checks": {
+    "duplicate_requirement_ids": [],
+    "document_references": "OK",
+    "code_fences": "BALANCED"
+  },
+  "review_pending": [
+    "Visual baseline, font and icon review",
+    "Technical ADRs and platform compatibility",
+    "Mirror generation baseline",
+    "Policy thresholds and capacity defaults",
+    "Backend test accounts/endpoints",
+    "Stable/soak numerical targets"
+  ]
+}

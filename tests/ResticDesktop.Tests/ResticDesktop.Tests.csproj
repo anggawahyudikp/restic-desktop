@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.IO" />
+    <Using Alias="Path" Include="System.IO.Path" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ResticDesktop.Core\ResticDesktop.Core.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Storage\ResticDesktop.Storage.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Engine\ResticDesktop.Engine.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.Worker\ResticDesktop.Worker.csproj" />
+    <ProjectReference Include="..\..\src\ResticDesktop.UI\ResticDesktop.UI.csproj" />
+  </ItemGroup>
+
+</Project>
