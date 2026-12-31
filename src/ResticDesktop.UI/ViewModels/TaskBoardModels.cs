@@ -115,6 +115,12 @@ public partial class TaskCardViewModel : ObservableObject
     }
     [ObservableProperty] private string _activeStageText = string.Empty;
     [ObservableProperty] private string _runningElapsedText = string.Empty;
+    [ObservableProperty] private bool _hasDeterminateProgress;
+    [ObservableProperty] private double _progressPercent;
+    [ObservableProperty] private string _runningProgressSummary = string.Empty;
+    public string RunningProgressDisplay => !string.IsNullOrWhiteSpace(RunningProgressSummary) ? RunningProgressSummary : RunningElapsedText;
+    partial void OnRunningElapsedTextChanged(string value) => OnPropertyChanged(nameof(RunningProgressDisplay));
+    partial void OnRunningProgressSummaryChanged(string value) => OnPropertyChanged(nameof(RunningProgressDisplay));
     [ObservableProperty] private bool _isOfflineSnapshot;
     [ObservableProperty] private string _offlineUpdatedText = string.Empty;
     [ObservableProperty] private bool _canStartBackup = true;

@@ -119,6 +119,8 @@ public partial class MainViewModel : ObservableObject
     private readonly List<SnapshotItemViewModel> _allWorkspaceSnapshots = new();
     private readonly HashSet<string> _expandedJobIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _startingJobIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _notifiedIssueKeys = new(StringComparer.OrdinalIgnoreCase);
+    private bool _hasSeededNotificationBaseline;
     private readonly System.Windows.Threading.DispatcherTimer? _autoRefreshTimer;
     private readonly System.Windows.Threading.DispatcherTimer? _clockTickTimer;
     private CancellationTokenSource? _refreshCts;
@@ -136,6 +138,10 @@ public partial class MainViewModel : ObservableObject
     public Func<string, bool> OpenExternalUrl { get; set; } = GitHubUpdateCheckerService.OpenTrustedUrl;
 
     public IUpdateCheckerService UpdateChecker { get; set; } = new GitHubUpdateCheckerService();
+
+    public event Action<string, string, bool>? DesktopNotificationRequested;
+
+    public bool HasShownTrayHideHint { get; set; }
 
     public Action<string> CopyTextToClipboard { get; set; } = text => UiFriendlyHelpers.CopyToClipboardSafely(text);
 
@@ -175,6 +181,20 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _themeButtonLabel = ThemeManager.IsDarkMode ? "Light Mode" : "Dark Mode";
     [ObservableProperty] private bool _isBusyOperation = false;
     [ObservableProperty] private string _busyOperationText = string.Empty;
+
+    // Tray, Desktop Alerts & Webhook Notification Settings
+    [ObservableProperty] private bool _closeToTrayEnabled = UiFriendlyHelpers.LoadBoolUiSetting("close_to_tray", true);
+    [ObservableProperty] private bool _desktopNotificationsEnabled = UiFriendlyHelpers.LoadBoolUiSetting("desktop_notifications", true);
+    [ObservableProperty] private bool _isWebhookEditorOpen = false;
+    [ObservableProperty] private bool _webhookEnabled = false;
+    [ObservableProperty] private string _webhookUrl = string.Empty;
+    [ObservableProperty] private bool _webhookNotifyOnFailure = true;
+    [ObservableProperty] private bool _webhookNotifyOnSuccess = false;
+    [ObservableProperty] private string _webhookStatusMessage = string.Empty;
+    [ObservableProperty] private bool _isTestingWebhook = false;
+
+    partial void OnCloseToTrayEnabledChanged(bool value) => UiFriendlyHelpers.SaveBoolUiSetting("close_to_tray", value);
+    partial void OnDesktopNotificationsEnabledChanged(bool value) => UiFriendlyHelpers.SaveBoolUiSetting("desktop_notifications", value);
 
     // App Version & GitHub Releases Update State
     [ObservableProperty] private string _appVersionDisplay = $"v{GitHubUpdateCheckerService.ResolveAppVersion()}";
@@ -658,10 +678,95 @@ public partial class MainViewModel : ObservableObject
                 : string.Empty;
             _updateDownloadUrl = result.Release?.InstallerDownloadUrl ?? result.Release?.ReleasePageUrl;
             _updateReleasePageUrl = result.Release?.ReleasePageUrl;
+            if (result.IsUpdateAvailable && result.Release != null && DesktopNotificationsEnabled)
+            {
+                DesktopNotificationRequested?.Invoke(
+                    "Update available",
+                    $"Restic Desktop v{result.Release.NormalizedVersion} is ready to download in Settings.",
+                    false);
+            }
         }
         finally
         {
             IsCheckingForUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task ToggleWebhookEditorAsync()
+    {
+        IsWebhookEditorOpen = !IsWebhookEditorOpen;
+        if (IsWebhookEditorOpen && !IsDemoMode)
+        {
+            await LoadWebhookSettingsAsync();
+        }
+    }
+
+    public async Task LoadWebhookSettingsAsync()
+    {
+        try
+        {
+            var resp = await _ipcClient.SendCommandAsync(IpcCommands.GetWebhookSettings);
+            if (resp.Accepted && !string.IsNullOrWhiteSpace(resp.DetailsJson))
+            {
+                var cfg = JsonSerializer.Deserialize<WebhookNotificationConfig>(resp.DetailsJson);
+                if (cfg != null)
+                {
+                    WebhookEnabled = cfg.Enabled;
+                    WebhookUrl = cfg.Url;
+                    WebhookNotifyOnFailure = cfg.NotifyOnFailure;
+                    WebhookNotifyOnSuccess = cfg.NotifyOnSuccess;
+                }
+            }
+        }
+        catch { }
+    }
+
+    [RelayCommand]
+    public async Task SaveWebhookSettingsAsync()
+    {
+        try
+        {
+            var resp = await _ipcClient.SendCommandAsync(IpcCommands.SaveWebhookSettings, new
+            {
+                enabled = WebhookEnabled,
+                url = WebhookUrl?.Trim() ?? string.Empty,
+                notify_on_failure = WebhookNotifyOnFailure,
+                notify_on_success = WebhookNotifyOnSuccess
+            });
+            WebhookStatusMessage = _redactor.Redact(resp.Message);
+            if (resp.Accepted)
+            {
+                WorkspaceNotice = WebhookStatusMessage;
+            }
+        }
+        catch (Exception ex)
+        {
+            WebhookStatusMessage = $"Could not save webhook: {_redactor.Redact(ex.Message)}";
+        }
+    }
+
+    [RelayCommand]
+    public async Task TestWebhookAsync()
+    {
+        if (IsTestingWebhook) return;
+        IsTestingWebhook = true;
+        WebhookStatusMessage = "Sending test...";
+        try
+        {
+            var resp = await _ipcClient.SendCommandAsync(IpcCommands.TestWebhook, new
+            {
+                url = WebhookUrl?.Trim() ?? string.Empty
+            });
+            WebhookStatusMessage = _redactor.Redact(resp.Message);
+        }
+        catch (Exception ex)
+        {
+            WebhookStatusMessage = $"Webhook test failed: {_redactor.Redact(ex.Message)}";
+        }
+        finally
+        {
+            IsTestingWebhook = false;
         }
     }
 
@@ -831,6 +936,7 @@ public partial class MainViewModel : ObservableObject
 
             UpdateOnboardingState();
             UpdateHomeAndTaskSummary();
+            NotifyNewBackupIssuesIfNeeded();
         }
         catch (OperationCanceledException)
         {
@@ -1300,6 +1406,39 @@ public partial class MainViewModel : ObservableObject
         else
         {
             TaskListStateKind = "Populated";
+        }
+    }
+
+    private void NotifyNewBackupIssuesIfNeeded()
+    {
+        var currentIssueKeys = new List<(string Key, TaskCardViewModel Card)>();
+        foreach (var card in TaskCards)
+        {
+            var op = card.RawDto?.LatestBackupAttempt;
+            if (op == null) continue;
+            if (op.State is OperationState.Failed or OperationState.Partial or OperationState.Interrupted)
+            {
+                currentIssueKeys.Add(($"{card.JobId}:{op.OperationId}:{op.State}", card));
+            }
+        }
+
+        if (!_hasSeededNotificationBaseline)
+        {
+            foreach (var (k, _) in currentIssueKeys) _notifiedIssueKeys.Add(k);
+            _hasSeededNotificationBaseline = true;
+            return;
+        }
+
+        foreach (var (k, card) in currentIssueKeys)
+        {
+            if (_notifiedIssueKeys.Add(k) && DesktopNotificationsEnabled)
+            {
+                var isErr = card.RawDto?.LatestBackupAttempt?.State == OperationState.Failed;
+                var msg = !string.IsNullOrWhiteSpace(card.AttentionBannerText)
+                    ? card.AttentionBannerText
+                    : $"{card.TaskName}: {card.StateLabel}";
+                DesktopNotificationRequested?.Invoke($"Backup issue · {card.TaskName}", msg, isErr);
+            }
         }
     }
 
@@ -2631,6 +2770,48 @@ public partial class MainViewModel : ObservableObject
             var resp = await _ipcClient.SendCommandAsync(IpcCommands.CheckRepository, new { repository_id = repo.RepositoryId, read_data_subset = true });
             WorkspaceNotice = _redactor.Redact(resp.Message);
             await LoadOperationsAsync();
+        }
+        finally
+        {
+            IsBusyOperation = false;
+            BusyOperationText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    public async Task UnlockRepositoryAsync(RepositoryRowViewModel? repo)
+    {
+        if (repo == null) return;
+        IsBusyOperation = true;
+        BusyOperationText = $"Clearing stale locks on '{repo.Name}'...";
+        WorkspaceNotice = BusyOperationText;
+        try
+        {
+            var resp = await _ipcClient.SendCommandAsync(IpcCommands.UnlockRepository, new { repository_id = repo.RepositoryId });
+            WorkspaceNotice = _redactor.Redact(resp.Message);
+        }
+        finally
+        {
+            IsBusyOperation = false;
+            BusyOperationText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    public async Task SyncRepoSnapshotsAsync(RepositoryRowViewModel? repo)
+    {
+        if (repo == null) return;
+        IsBusyOperation = true;
+        BusyOperationText = $"Syncing versions from '{repo.Name}'...";
+        WorkspaceNotice = BusyOperationText;
+        try
+        {
+            var resp = await _ipcClient.SendCommandAsync(IpcCommands.SyncSnapshots, new { repository_id = repo.RepositoryId });
+            WorkspaceNotice = _redactor.Redact(resp.Message);
+            if (resp.Accepted)
+            {
+                await CheckWorkerConnectionAsync();
+            }
         }
         finally
         {

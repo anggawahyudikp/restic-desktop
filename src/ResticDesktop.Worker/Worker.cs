@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -49,8 +50,20 @@ public class Worker : BackgroundService
     private readonly IPathValidator _pathValidator;
     private readonly ISecretRedactor _redactor;
     private readonly WorkerPathsOptions _paths;
+    private sealed record LiveBackupProgress(
+        double? PercentDone,
+        long? BytesDone,
+        long? TotalBytes,
+        long? FilesDone,
+        long? TotalFiles,
+        int? SecondsRemaining
+    );
+
+    private const string WebhookConfigVaultKey = "sys_webhook_config";
+
     private readonly SemaphoreSlim _orchestratorLock = new(1, 1);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeOperations = new();
+    private readonly ConcurrentDictionary<string, LiveBackupProgress> _liveProgress = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _queuedOccurrences = new();
     private readonly SemaphoreSlim _idempotencyClaimGate = new(1, 1);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<IpcResponseEnvelope>> _inFlightIdempotencyTasks = new();
@@ -62,6 +75,9 @@ public class Worker : BackgroundService
     public string CurrentOwnerSid => _ownerSid;
     public string PipeInstallationId => _installationId;
     public Func<DateTime> UtcNowProvider { get; set; } = () => DateTime.UtcNow;
+    public int MaxScheduledRetries { get; set; } = 2;
+    public TimeSpan ScheduledRetryDelay { get; set; } = TimeSpan.FromMinutes(5);
+    public HttpMessageHandler? WebhookHttpHandler { get; set; }
 
     public Worker(
         ILogger<Worker> logger,
@@ -340,12 +356,20 @@ public class Worker : BackgroundService
         foreach (var job in jobs.Where(j => j.Enabled))
         {
             var rev = await _store.GetLatestJobRevisionAsync(job.JobId, ct);
-            if (rev == null || rev.Schedule.Kind != "daily") continue;
+            if (rev == null) continue;
+            var isDaily = string.Equals(rev.Schedule.Kind, "daily", StringComparison.OrdinalIgnoreCase);
+            var isWeekly = string.Equals(rev.Schedule.Kind, "weekly", StringComparison.OrdinalIgnoreCase);
+            if (!isDaily && !isWeekly) continue;
 
             if (!TimeSpan.TryParse(rev.Schedule.LocalTime, out var localScheduledTime)) continue;
 
             var tz = AnalyticsAggregator.ResolveTimeZone(rev.Schedule.TimezoneId);
             var localNow = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, tz);
+            var weeklyTargetDow = rev.Schedule.DayOfWeek.HasValue && rev.Schedule.DayOfWeek.Value is >= 0 and <= 6
+                ? (DayOfWeek)rev.Schedule.DayOfWeek.Value
+                : (rev.EffectiveFromUtc > DateTime.MinValue
+                    ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(rev.EffectiveFromUtc, DateTimeKind.Utc), tz).DayOfWeek
+                    : DayOfWeek.Monday);
 
             // Evaluasi multi-hari dari batas revisi efektif (hingga 7 hari ke belakang per R3-03)
             var minDate = localNow.Date.AddDays(-7);
@@ -360,8 +384,9 @@ public class Worker : BackgroundService
 
             for (var currDate = minDate; currDate <= localNow.Date; currDate = currDate.AddDays(1))
             {
+                if (isWeekly && currDate.DayOfWeek != weeklyTargetDow) continue;
                 var localScheduled = currDate.Add(localScheduledTime);
-                var scheduledUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localScheduled, DateTimeKind.Unspecified), tz);
+                var scheduledUtc = AnalyticsAggregator.ConvertLocalWallTimeToUtcSafe(localScheduled, tz);
 
                 if (scheduledUtc < rev.EffectiveFromUtc || scheduledUtc > nowUtc)
                 {
@@ -412,32 +437,138 @@ public class Worker : BackgroundService
         }
     }
 
+    private void UpdateLiveProgressFromJson(string? opId, string jsonLine)
+    {
+        if (string.IsNullOrWhiteSpace(opId) || string.IsNullOrWhiteSpace(jsonLine)) return;
+        if (!jsonLine.TrimStart().StartsWith("{")) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonLine);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("message_type", out var mt) ||
+                !string.Equals(mt.GetString(), "status", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            double? pct = root.TryGetProperty("percent_done", out var pEl) && pEl.ValueKind == JsonValueKind.Number
+                ? Math.Clamp(pEl.GetDouble() * 100.0, 0.0, 100.0)
+                : null;
+            long? bytesDone = root.TryGetProperty("bytes_done", out var bdEl) && bdEl.ValueKind == JsonValueKind.Number
+                ? bdEl.GetInt64()
+                : null;
+            long? totalBytes = root.TryGetProperty("total_bytes", out var tbEl) && tbEl.ValueKind == JsonValueKind.Number
+                ? tbEl.GetInt64()
+                : null;
+            long? filesDone = root.TryGetProperty("files_done", out var fdEl) && fdEl.ValueKind == JsonValueKind.Number
+                ? fdEl.GetInt64()
+                : null;
+            long? totalFiles = root.TryGetProperty("total_files", out var tfEl) && tfEl.ValueKind == JsonValueKind.Number
+                ? tfEl.GetInt64()
+                : null;
+            int? secsRem = root.TryGetProperty("seconds_remaining", out var srEl) && srEl.ValueKind == JsonValueKind.Number
+                ? Math.Max(0, srEl.GetInt32())
+                : null;
+
+            _liveProgress[opId] = new LiveBackupProgress(pct, bytesDone, totalBytes, filesDone, totalFiles, secsRem);
+        }
+        catch { }
+    }
+
+    public static bool IsTransientBackupFailure(OperationRecord op)
+    {
+        if (op.State != OperationState.Failed) return false;
+        var err = op.ErrorSummary ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(err)) return false;
+
+        // Never auto-retry invalid configuration or empty-source safety blocks
+        if (err.Contains("allow_empty", StringComparison.OrdinalIgnoreCase) ||
+            err.Contains("Protected operating system", StringComparison.OrdinalIgnoreCase) ||
+            err.Contains("not allowed as a backup source", StringComparison.OrdinalIgnoreCase) ||
+            err.Contains("Access denied", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return err.Contains("network", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("timeout", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("connection", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("lock", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("unreachable", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("Source directory not found: \\\\", StringComparison.OrdinalIgnoreCase) ||
+               err.Contains("Could not connect to \\\\", StringComparison.OrdinalIgnoreCase);
+    }
+
     private void DispatchScheduledOccurrence(string jobId, string occurrenceId, CancellationToken ct)
     {
         _queuedOccurrences.TryAdd(occurrenceId, 1);
         _ = Task.Run(async () =>
         {
-            using var opCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            string? startedOpId = null;
-            await _orchestratorLock.WaitAsync(ct);
             try
             {
-                var opRec = await _orchestrator.ExecuteBackupJobAsync(
-                    jobId,
-                    occurrenceId,
-                    attemptNumber: 1,
-                    onProgress: null,
-                    ct: opCts.Token,
-                    onOperationStarted: opId =>
-                    {
-                        startedOpId = opId;
-                        _activeOperations[opId] = opCts;
-                    });
+                int maxAttempts = 1 + Math.Max(0, MaxScheduledRetries);
+                OperationRecord? finalOp = null;
 
-                if (opRec.State == OperationState.Success)
+                for (int attempt = 1; attempt <= maxAttempts && !ct.IsCancellationRequested; attempt++)
                 {
-                    await RefreshRepoSizeObservationForJobAsync(jobId, ct);
+                    using var opCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    string? startedOpId = null;
+                    await _orchestratorLock.WaitAsync(ct);
+                    try
+                    {
+                        finalOp = await _orchestrator.ExecuteBackupJobAsync(
+                            jobId,
+                            occurrenceId,
+                            attemptNumber: attempt,
+                            onProgress: line => UpdateLiveProgressFromJson(startedOpId, line),
+                            ct: opCts.Token,
+                            onOperationStarted: opId =>
+                            {
+                                startedOpId = opId;
+                                _activeOperations[opId] = opCts;
+                            });
+
+                        if (finalOp.State == OperationState.Success)
+                        {
+                            await RefreshRepoSizeObservationForJobAsync(jobId, ct);
+                            break;
+                        }
+                    }
+                    finally
+                    {
+                        if (startedOpId != null)
+                        {
+                            _activeOperations.TryRemove(startedOpId, out _);
+                            _liveProgress.TryRemove(startedOpId, out _);
+                        }
+                        _orchestratorLock.Release();
+                    }
+
+                    if (attempt < maxAttempts && finalOp != null && IsTransientBackupFailure(finalOp))
+                    {
+                        _logger.LogWarning(
+                            "Scheduled backup for {JobId} failed transiently on attempt {Attempt}/{Max}; retrying in {Delay}.",
+                            jobId, attempt, maxAttempts, ScheduledRetryDelay);
+                        if (ScheduledRetryDelay > TimeSpan.Zero)
+                        {
+                            await Task.Delay(ScheduledRetryDelay, ct);
+                        }
+                    }
+                    else
+                    {
+                        break;
+                    }
                 }
+
+                if (finalOp != null)
+                {
+                    await TrySendBackupWebhookAsync(jobId, finalOp, ct);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Worker shutting down
             }
             catch (Exception ex)
             {
@@ -445,11 +576,92 @@ public class Worker : BackgroundService
             }
             finally
             {
-                if (startedOpId != null) _activeOperations.TryRemove(startedOpId, out _);
                 _queuedOccurrences.TryRemove(occurrenceId, out _);
-                _orchestratorLock.Release();
             }
         }, ct);
+    }
+
+    private WebhookNotificationConfig LoadWebhookConfig()
+    {
+        var raw = _vault.RetrieveSecret(WebhookConfigVaultKey);
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            try
+            {
+                var cfg = JsonSerializer.Deserialize<WebhookNotificationConfig>(raw);
+                if (cfg != null) return cfg;
+            }
+            catch { }
+        }
+        return new WebhookNotificationConfig(false, string.Empty, true, false);
+    }
+
+    public static bool IsAllowedWebhookUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return false;
+        if (string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) return true;
+        return string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase) &&
+               (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || uri.Host == "127.0.0.1");
+    }
+
+    private async Task<(bool Ok, string Message)> PostWebhookPayloadAsync(string url, object payload, CancellationToken ct)
+    {
+        if (!IsAllowedWebhookUrl(url))
+        {
+            return (false, "Use a valid https:// webhook URL.");
+        }
+
+        try
+        {
+            using var client = WebhookHttpHandler != null
+                ? new HttpClient(WebhookHttpHandler, disposeHandler: false)
+                : new HttpClient();
+            client.Timeout = TimeSpan.FromSeconds(10);
+            var json = JsonSerializer.Serialize(payload);
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var resp = await client.PostAsync(url.Trim(), content, ct);
+            return resp.IsSuccessStatusCode
+                ? (true, "Webhook delivered.")
+                : (false, $"Webhook returned HTTP {(int)resp.StatusCode}.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Webhook failed: {_redactor.Redact(ex.Message)}");
+        }
+    }
+
+    private async Task TrySendBackupWebhookAsync(string jobId, OperationRecord op, CancellationToken ct)
+    {
+        try
+        {
+            var cfg = LoadWebhookConfig();
+            if (!cfg.Enabled || string.IsNullOrWhiteSpace(cfg.Url)) return;
+
+            bool isIssue = op.State is OperationState.Failed or OperationState.Partial or OperationState.Interrupted;
+            bool isOk = op.State == OperationState.Success;
+            if ((isIssue && !cfg.NotifyOnFailure) || (isOk && !cfg.NotifyOnSuccess) || (!isIssue && !isOk))
+            {
+                return;
+            }
+
+            var job = await _store.GetJobAsync(jobId, ct);
+            var payload = new
+            {
+                app = "Restic Desktop",
+                @event = isOk ? "backup_completed" : "backup_issue",
+                task = job?.DisplayName ?? jobId,
+                job_id = jobId,
+                status = op.State.ToString(),
+                summary = string.IsNullOrWhiteSpace(op.ErrorSummary) ? "Backup completed." : _redactor.Redact(op.ErrorSummary),
+                timestamp_utc = (op.EndedAtUtc ?? DateTime.UtcNow).ToString("o")
+            };
+            await PostWebhookPayloadAsync(cfg.Url, payload, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Non-fatal error dispatching webhook for job {JobId}.", jobId);
+        }
     }
 
     private async Task RefreshRepoSizeObservationForJobAsync(string jobId, CancellationToken ct)
@@ -1361,7 +1573,7 @@ public class Worker : BackgroundService
                         jobId,
                         null,
                         1,
-                        onProgress: null,
+                        onProgress: line => UpdateLiveProgressFromJson(startedOpId, line),
                         ct: opCts.Token,
                         onOperationStarted: opId =>
                         {
@@ -1372,7 +1584,11 @@ public class Worker : BackgroundService
                 }
                 finally
                 {
-                    if (startedOpId != null) _activeOperations.TryRemove(startedOpId, out _);
+                    if (startedOpId != null)
+                    {
+                        _activeOperations.TryRemove(startedOpId, out _);
+                        _liveProgress.TryRemove(startedOpId, out _);
+                    }
                     _activeOperations.TryRemove($"job:{jobId}", out _);
                     _orchestratorLock.Release();
                 }
@@ -1381,6 +1597,7 @@ public class Worker : BackgroundService
                 {
                     await RefreshRepoSizeObservationForJobAsync(jobId, CancellationToken.None);
                 }
+                await TrySendBackupWebhookAsync(jobId, opRecord, CancellationToken.None);
 
                 return new IpcResponseEnvelope(
                     RequestId: request.RequestId,
@@ -1840,6 +2057,141 @@ public class Worker : BackgroundService
                     $"Storage location '{repo.Name}' removed from configuration. Your backup files on disk/cloud were not deleted.", null);
             }
 
+            case IpcCommands.UnlockRepository:
+            {
+                using var doc = JsonDocument.Parse(request.PayloadJson);
+                var repoId = doc.RootElement.TryGetProperty("repository_id", out var rEl) ? rEl.GetString() ?? "" : "";
+                var repo = await _store.GetRepositoryAsync(repoId);
+                if (repo == null)
+                {
+                    return new IpcResponseEnvelope(request.RequestId, false, null, "REPO_NOT_FOUND", $"Storage '{repoId}' was not found.", null);
+                }
+
+                if (!_activeOperations.IsEmpty)
+                {
+                    return new IpcResponseEnvelope(request.RequestId, false, null, "OPERATION_IN_PROGRESS",
+                        "Wait for active backups to finish before unlocking storage.", null);
+                }
+
+                var (password, envVars) = _orchestrator.ResolveRepositorySecrets(repo);
+                var unlockRes = await _engine.UnlockRepositoryAsync(repo.EndpointSecureUri, password, envVars);
+                return new IpcResponseEnvelope(
+                    RequestId: request.RequestId,
+                    Accepted: unlockRes.TerminalState == OperationState.Success,
+                    OperationId: null,
+                    ErrorCode: unlockRes.TerminalState == OperationState.Success ? null : "UNLOCK_FAILED",
+                    Message: unlockRes.TerminalState == OperationState.Success
+                        ? $"Stale locks cleared on '{repo.Name}'."
+                        : $"Unlock failed: {_redactor.Redact(unlockRes.ErrorMessage ?? "Unknown error")}",
+                    DetailsJson: null
+                );
+            }
+
+            case IpcCommands.SyncSnapshots:
+            {
+                using var doc = JsonDocument.Parse(request.PayloadJson);
+                var repoId = doc.RootElement.TryGetProperty("repository_id", out var rEl) ? rEl.GetString() ?? "" : "";
+                var repo = await _store.GetRepositoryAsync(repoId);
+                if (repo == null)
+                {
+                    return new IpcResponseEnvelope(request.RequestId, false, null, "REPO_NOT_FOUND", $"Storage '{repoId}' was not found.", null);
+                }
+
+                var (password, envVars) = _orchestrator.ResolveRepositorySecrets(repo);
+                var remoteSnaps = await _engine.ListSnapshotsAsync(repo.EndpointSecureUri, password, envVars: envVars);
+                var existingIds = (await _store.ListSnapshotsAsync(repo.RepositoryId))
+                    .Select(s => s.SnapshotId)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var repoJobs = (await _store.ListJobsAsync())
+                    .Where(j => string.Equals(j.RepositoryId, repo.RepositoryId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                int addedCount = 0;
+                foreach (var rs in remoteSnaps)
+                {
+                    if (existingIds.Contains(rs.Id)) continue;
+                    var tagJob = rs.Tags
+                        .FirstOrDefault(t => t.StartsWith("job:", StringComparison.OrdinalIgnoreCase))?[4..]
+                        ?? (repoJobs.Count == 1 ? repoJobs[0].JobId : string.Empty);
+
+                    var rec = new SnapshotRecord(
+                        SnapshotId: rs.Id,
+                        RepositoryId: repo.RepositoryId,
+                        JobId: tagJob,
+                        SnapshotTimeUtc: rs.Time.ToUniversalTime(),
+                        Paths: rs.Paths,
+                        Tags: rs.Tags,
+                        SummaryJson: "{}",
+                        IsManaged: true,
+                        LogicalBytes: 0,
+                        PackedAddedBytes: 0,
+                        OperationId: null,
+                        ScopeRevisionId: null,
+                        CompletenessStatus: "complete",
+                        CapturedAtUtc: rs.Time.ToUniversalTime(),
+                        IsRemoved: false);
+                    await _store.SaveSnapshotAsync(rec);
+                    addedCount++;
+                }
+
+                await RecordRepositorySizeObservationAsync(repo, CancellationToken.None);
+                var syncMsg = addedCount == 0
+                    ? $"Storage '{repo.Name}' is up to date ({remoteSnaps.Count} versions)."
+                    : $"Synced {addedCount} {(addedCount == 1 ? "version" : "versions")} from '{repo.Name}'.";
+                return new IpcResponseEnvelope(
+                    RequestId: request.RequestId,
+                    Accepted: true,
+                    OperationId: null,
+                    ErrorCode: null,
+                    Message: syncMsg,
+                    DetailsJson: JsonSerializer.Serialize(new { Added = addedCount, Total = remoteSnaps.Count })
+                );
+            }
+
+            case IpcCommands.GetWebhookSettings:
+            {
+                var cfg = LoadWebhookConfig();
+                return new IpcResponseEnvelope(request.RequestId, true, null, null, "OK", JsonSerializer.Serialize(cfg));
+            }
+
+            case IpcCommands.SaveWebhookSettings:
+            {
+                using var doc = JsonDocument.Parse(request.PayloadJson);
+                var enabled = doc.RootElement.TryGetProperty("enabled", out var eEl) && eEl.ValueKind == JsonValueKind.True;
+                var url = doc.RootElement.TryGetProperty("url", out var uEl) ? uEl.GetString()?.Trim() ?? "" : "";
+                var onFail = !doc.RootElement.TryGetProperty("notify_on_failure", out var fEl) || fEl.ValueKind == JsonValueKind.True;
+                var onSuccess = doc.RootElement.TryGetProperty("notify_on_success", out var sEl) && sEl.ValueKind == JsonValueKind.True;
+
+                if (enabled && !IsAllowedWebhookUrl(url))
+                {
+                    return new IpcResponseEnvelope(request.RequestId, false, null, "INVALID_WEBHOOK_URL",
+                        "Enter a valid https:// webhook URL.", null);
+                }
+
+                var cfg = new WebhookNotificationConfig(enabled, url, onFail, onSuccess);
+                _vault.StoreSecret(JsonSerializer.Serialize(cfg), WebhookConfigVaultKey);
+                return new IpcResponseEnvelope(request.RequestId, true, null, null,
+                    enabled ? "Webhook notifications saved." : "Webhook notifications disabled.",
+                    JsonSerializer.Serialize(cfg));
+            }
+
+            case IpcCommands.TestWebhook:
+            {
+                using var doc = JsonDocument.Parse(request.PayloadJson);
+                var url = doc.RootElement.TryGetProperty("url", out var uEl) ? uEl.GetString()?.Trim() ?? "" : "";
+                if (string.IsNullOrWhiteSpace(url)) url = LoadWebhookConfig().Url;
+                var (ok, msg) = await PostWebhookPayloadAsync(url, new
+                {
+                    app = "Restic Desktop",
+                    @event = "test",
+                    task = "Test notification",
+                    status = "OK",
+                    summary = "Webhook test from Restic Desktop.",
+                    timestamp_utc = DateTime.UtcNow.ToString("o")
+                }, CancellationToken.None);
+                return new IpcResponseEnvelope(request.RequestId, ok, null, ok ? null : "WEBHOOK_FAILED", msg, null);
+            }
+
             case IpcCommands.ExportRecoveryKit:
             {
                 using var doc = JsonDocument.Parse(request.PayloadJson);
@@ -1851,8 +2203,11 @@ public class Worker : BackgroundService
                 }
 
                 var repos = await _store.ListRepositoriesAsync();
+                var jobs = await _store.ListJobsAsync();
+                var revisions = new List<JobRevision>();
                 var passDict = new Dictionary<string, string>();
                 var providerDict = new Dictionary<string, string>();
+                var sourceDict = new Dictionary<string, string>();
 
                 foreach (var repo in repos)
                 {
@@ -1871,25 +2226,41 @@ public class Worker : BackgroundService
                     }
                 }
 
+                foreach (var job in jobs)
+                {
+                    var rev = await _store.GetLatestJobRevisionAsync(job.JobId);
+                    if (rev != null) revisions.Add(rev);
+
+                    var srcKey = $"src_{job.JobId}";
+                    var srcVal = _vault.RetrieveSecret(srcKey);
+                    if (!string.IsNullOrEmpty(srcVal))
+                    {
+                        sourceDict[srcKey] = srcVal;
+                    }
+                }
+
                 var kitData = new RecoveryKitData
                 {
                     InstallationId = _installationId,
                     ExportedAtUtc = DateTime.UtcNow,
                     RepositoriesAndPassphrases = passDict,
                     ProviderSecrets = providerDict,
-                    Repositories = repos
+                    Repositories = repos,
+                    Jobs = jobs,
+                    JobRevisions = revisions,
+                    SourceSecrets = sourceDict
                 };
 
                 var packageJson = RecoveryKitManager.ExportRecoveryKitJson(kitData, exportPassword);
-                _logger.LogInformation("Encrypted Recovery Kit generated for {RepoCount} storage location(s).", repos.Count);
+                _logger.LogInformation("Encrypted Recovery Kit generated for {RepoCount} storage location(s) and {JobCount} task(s).", repos.Count, jobs.Count);
 
                 return new IpcResponseEnvelope(
                     RequestId: request.RequestId,
                     Accepted: true,
                     OperationId: null,
                     ErrorCode: null,
-                    Message: $"Encrypted Recovery Kit ready ({repos.Count} storage location(s), {passDict.Count} vault key(s)).",
-                    DetailsJson: JsonSerializer.Serialize(new { PackageJson = packageJson, RepositoryCount = repos.Count })
+                    Message: $"Recovery Kit ready · {repos.Count} storage · {jobs.Count} tasks",
+                    DetailsJson: JsonSerializer.Serialize(new { PackageJson = packageJson, RepositoryCount = repos.Count, JobCount = jobs.Count })
                 );
             }
 
@@ -2020,6 +2391,7 @@ public class Worker : BackgroundService
 
                 var writtenKeys = new List<string>();
                 var savedRepoIds = new List<string>();
+                var restoredJobCount = 0;
                 try
                 {
                     foreach (var kv in plannedSecrets)
@@ -2032,6 +2404,35 @@ public class Worker : BackgroundService
                     {
                         await _store.SaveRepositoryAsync(repo);
                         savedRepoIds.Add(repo.RepositoryId);
+                    }
+
+                    // Restore tasks safely paused (Enabled = false) and non-colliding NAS source credentials
+                    var existingJobIds = (await _store.ListJobsAsync())
+                        .Select(j => j.JobId)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var revByJobId = (restored.JobRevisions ?? new List<JobRevision>())
+                        .GroupBy(r => r.JobId, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.EffectiveFromUtc).First(), StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var kitJob in restored.Jobs ?? new List<JobConfig>())
+                    {
+                        if (string.IsNullOrWhiteSpace(kitJob.JobId) || existingJobIds.Contains(kitJob.JobId)) continue;
+                        if (!revByJobId.TryGetValue(kitJob.JobId, out var kitRev)) continue;
+
+                        var pausedJob = kitJob with { Enabled = false };
+                        var pausedRev = kitRev with { Schedule = kitRev.Schedule with { Kind = "paused" } };
+                        await _store.SaveJobAsync(pausedJob, pausedRev);
+                        restoredJobCount++;
+
+                        var srcKey = $"src_{kitJob.JobId}";
+                        if (restored.SourceSecrets != null &&
+                            restored.SourceSecrets.TryGetValue(srcKey, out var srcSecret) &&
+                            !string.IsNullOrWhiteSpace(srcSecret) &&
+                            _vault.RetrieveSecret(srcKey) == null)
+                        {
+                            _vault.StoreSecret(srcSecret, srcKey);
+                            writtenKeys.Add(srcKey);
+                        }
                     }
                 }
                 catch
@@ -2047,14 +2448,16 @@ public class Worker : BackgroundService
                     throw;
                 }
 
-                _logger.LogInformation("Imported Recovery Kit: {Secrets} vault secret(s), {Repos} storage location(s) restored.", writtenKeys.Count, savedRepoIds.Count);
+                _logger.LogInformation("Imported Recovery Kit: {Secrets} vault secret(s), {Repos} storage location(s), {Jobs} paused task(s) restored.", writtenKeys.Count, savedRepoIds.Count, restoredJobCount);
                 return new IpcResponseEnvelope(
                     RequestId: request.RequestId,
                     Accepted: true,
                     OperationId: null,
                     ErrorCode: null,
-                    Message: $"Recovery Kit restored {writtenKeys.Count} vault secret(s) and {savedRepoIds.Count} storage location(s).",
-                    DetailsJson: JsonSerializer.Serialize(new { RestoredSecrets = writtenKeys.Count, RestoredRepositories = savedRepoIds.Count })
+                    Message: restoredJobCount > 0
+                        ? $"Restored {savedRepoIds.Count} storage and {restoredJobCount} paused tasks."
+                        : $"Recovery Kit restored {writtenKeys.Count} vault secret(s) and {savedRepoIds.Count} storage location(s).",
+                    DetailsJson: JsonSerializer.Serialize(new { RestoredSecrets = writtenKeys.Count, RestoredRepositories = savedRepoIds.Count, RestoredJobs = restoredJobCount })
                 );
             }
 
@@ -2249,6 +2652,7 @@ public class Worker : BackgroundService
                 var completedBackupPhase = activePhases?.FirstOrDefault(p => p.PhaseName == PhaseName.Backup && p.Result == PhaseResult.Success);
                 var activeSnap = allSnaps.FirstOrDefault(s =>
                     string.Equals(s.OperationId, activeOp.OperationId, StringComparison.OrdinalIgnoreCase));
+                _liveProgress.TryGetValue(activeOp.OperationId, out var liveProg);
                 activeRunInfo = new TaskBoardActiveRunInfo(
                     OperationId: activeOp.OperationId,
                     OperationType: activeOp.OperationType,
@@ -2256,7 +2660,13 @@ public class Worker : BackgroundService
                     CurrentPhase: runningPhase?.PhaseName,
                     StartedAtUtc: activeOp.StartedAtUtc,
                     BackupCompletedAtUtc: completedBackupPhase?.EndedAtUtc,
-                    SavedSnapshotId: activeSnap?.SnapshotId
+                    SavedSnapshotId: activeSnap?.SnapshotId,
+                    PercentDone: liveProg?.PercentDone,
+                    BytesDone: liveProg?.BytesDone,
+                    TotalBytes: liveProg?.TotalBytes,
+                    FilesDone: liveProg?.FilesDone,
+                    TotalFiles: liveProg?.TotalFiles,
+                    SecondsRemaining: liveProg?.SecondsRemaining
                 );
             }
 

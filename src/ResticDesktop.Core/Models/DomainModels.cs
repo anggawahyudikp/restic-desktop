@@ -31,10 +31,21 @@ public record SourceRoot(
 );
 
 public record ScheduleConfig(
-    string Kind, // "daily", "weekly", "interval", "cron"
+    string Kind, // "daily", "weekly", "paused"
     string LocalTime, // e.g. "20:30:00"
     string TimezoneId,
-    string CatchUpMode // "once"
+    string CatchUpMode, // "once"
+    int? DayOfWeek = null, // 0=Sunday..6=Saturday for weekly schedules
+    bool UseVss = false, // Windows VSS (--use-fs-snapshot) for local sources
+    int? LimitUploadKbps = null, // Optional --limit-upload KiB/s
+    string? CompressionMode = null // Optional --compression: "auto", "max", "off"
+);
+
+public record WebhookNotificationConfig(
+    bool Enabled,
+    string Url,
+    bool NotifyOnFailure = true,
+    bool NotifyOnSuccess = false
 );
 
 public record RetentionPolicy(

@@ -1,11 +1,13 @@
-Restic Desktop 1.2.1
+Restic Desktop 1.3.0
 
 What's new
-- Direct NAS backup without mapping a drive letter
-- Automatic conversion of mapped drives to network paths
-- Built-in Test access check and encrypted network credentials
-- Check for updates via GitHub Releases in Settings
-- Refined minimalist interface, Dark Mode, and History view
+- Live backup progress showing percentage, transferred size, and estimated time remaining
+- Optional Windows VSS snapshot support for backing up open local files
+- Automatic retry on temporary network or NAS connection failures
+- Sync versions and Unlock stale locks directly from Storage
+- Minimize to system tray with right-click menu and desktop alerts on backup issues
+- Recovery Kit now includes tasks and encrypted NAS credentials (restored safely paused)
+- Weekly day-of-week selector, upload bandwidth limit, compression mode, and HTTPS webhooks
 
 Upgrade note
 Your existing tasks, encrypted credentials, and backup history are preserved automatically.

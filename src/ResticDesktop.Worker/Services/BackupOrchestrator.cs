@@ -295,7 +295,7 @@ public class BackupOrchestrator
             var diskStderrPath = Path.Combine(opDir, "engine_stderr.log");
 
             backupStart = DateTime.UtcNow;
-            backupResult = await _engine.BackupAsync(
+            backupResult = await _engine.BackupWithOptionsAsync(
                 repositoryUri: repo.EndpointSecureUri,
                 password: password,
                 sourcePaths: validSourcePaths,
@@ -305,6 +305,9 @@ public class BackupOrchestrator
                 onProgressJson: onProgress,
                 diskLogPath: diskLogPath,
                 diskStderrPath: diskStderrPath,
+                useVss: rev.Schedule.UseVss,
+                limitUploadKbps: rev.Schedule.LimitUploadKbps,
+                compressionMode: rev.Schedule.CompressionMode,
                 ct: ct
             );
         }

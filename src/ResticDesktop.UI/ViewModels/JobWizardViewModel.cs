@@ -38,9 +38,14 @@ public partial class JobWizardViewModel : ObservableObject
 
     [ObservableProperty] private ScheduleFrequencyOption _selectedFrequencyOption = UiFriendlyHelpers.ScheduleFrequencies[0];
     [ObservableProperty] private RetentionChoiceOption _selectedRetentionOption = UiFriendlyHelpers.RetentionChoices[1];
+    [ObservableProperty] private WeekDayOption _selectedWeekDay = UiFriendlyHelpers.WeekDays[4]; // Friday default for weekly
+    [ObservableProperty] private CompressionOption _selectedCompressionOption = UiFriendlyHelpers.CompressionModes[0];
+    [ObservableProperty] private bool _useVss = false;
+    [ObservableProperty] private string _limitUploadKbpsText = string.Empty;
     [ObservableProperty] private string _selectedHour = "20";
     [ObservableProperty] private string _selectedMinute = "30";
     public bool IsScheduleActive => !string.Equals(ScheduleKind, "paused", StringComparison.OrdinalIgnoreCase);
+    public bool IsWeeklySchedule => string.Equals(ScheduleKind, "weekly", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty] private bool _isEditMode = false;
     [ObservableProperty] private string _wizardHeaderTitle = "New task";
@@ -76,6 +81,8 @@ public partial class JobWizardViewModel : ObservableObject
     public ObservableCollection<string> ScheduleKindOptions { get; } = new() { "daily", "weekly", "paused" };
     public IReadOnlyList<ScheduleFrequencyOption> FrequencyOptions => UiFriendlyHelpers.ScheduleFrequencies;
     public IReadOnlyList<RetentionChoiceOption> RetentionOptions => UiFriendlyHelpers.RetentionChoices;
+    public IReadOnlyList<WeekDayOption> WeekDayOptions => UiFriendlyHelpers.WeekDays;
+    public IReadOnlyList<CompressionOption> CompressionOptions => UiFriendlyHelpers.CompressionModes;
     public IReadOnlyList<string> HourOptions => UiFriendlyHelpers.ScheduleHours;
     public IReadOnlyList<string> MinuteOptions => UiFriendlyHelpers.ScheduleMinutes;
     public ObservableCollection<RepositoryChoiceItem> AvailableRepositories { get; } = new();
@@ -92,6 +99,7 @@ public partial class JobWizardViewModel : ObservableObject
     partial void OnScheduleKindChanged(string value)
     {
         OnPropertyChanged(nameof(IsScheduleActive));
+        OnPropertyChanged(nameof(IsWeeklySchedule));
         if (_syncingScheduleFields) return;
         _syncingScheduleFields = true;
         SelectedFrequencyOption = FrequencyOptions.FirstOrDefault(f => string.Equals(f.Kind, value, StringComparison.OrdinalIgnoreCase))
@@ -203,6 +211,20 @@ public partial class JobWizardViewModel : ObservableObject
                 ScheduleKind = string.IsNullOrWhiteSpace(existingRevision.Schedule.Kind) ? "daily" : existingRevision.Schedule.Kind;
                 ScheduleTime = existingRevision.Schedule.LocalTime;
                 TimezoneId = existingRevision.Schedule.TimezoneId;
+                if (existingRevision.Schedule.DayOfWeek.HasValue)
+                {
+                    var matchDay = WeekDayOptions.FirstOrDefault(d => d.DayOfWeek == existingRevision.Schedule.DayOfWeek.Value);
+                    if (matchDay != null) SelectedWeekDay = matchDay;
+                }
+                UseVss = existingRevision.Schedule.UseVss;
+                LimitUploadKbpsText = existingRevision.Schedule.LimitUploadKbps is > 0
+                    ? existingRevision.Schedule.LimitUploadKbps.Value.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty;
+                if (!string.IsNullOrWhiteSpace(existingRevision.Schedule.CompressionMode))
+                {
+                    var matchComp = CompressionOptions.FirstOrDefault(c => string.Equals(c.Mode, existingRevision.Schedule.CompressionMode, StringComparison.OrdinalIgnoreCase));
+                    if (matchComp != null) SelectedCompressionOption = matchComp;
+                }
                 RetentionDuration = existingRevision.Retention.Duration;
                 EnableMirror = existingRevision.Mirror.Enabled;
                 MirrorPath = existingRevision.Mirror.RootPath ?? string.Empty;
@@ -408,6 +430,16 @@ public partial class JobWizardViewModel : ObservableObject
             return false;
         }
 
+        if (!string.IsNullOrWhiteSpace(LimitUploadKbpsText))
+        {
+            if (!int.TryParse(LimitUploadKbpsText.Trim(), out var kbps) || kbps <= 0)
+            {
+                StatusMessage = "Upload limit must be a positive number in KB/s.";
+                StatusColor = "#B4342F";
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -459,7 +491,11 @@ public partial class JobWizardViewModel : ObservableObject
                 JobId,
                 new List<SourceRoot>(),
                 excludes,
-                new ScheduleConfig(ScheduleKind, ScheduleTime, TimezoneId, "once"),
+                new ScheduleConfig(ScheduleKind, ScheduleTime, TimezoneId, "once",
+                    DayOfWeek: IsWeeklySchedule ? SelectedWeekDay?.DayOfWeek : null,
+                    UseVss: UseVss,
+                    LimitUploadKbps: int.TryParse(LimitUploadKbpsText?.Trim(), out var prevKbps) && prevKbps > 0 ? prevKbps : null,
+                    CompressionMode: SelectedCompressionOption?.Mode),
                 new RetentionPolicy(true, "keep_within", RetentionDuration, "this_job"),
                 new MirrorConfig(EnableMirror, false, EnableMirror ? MirrorPath : null, "generation_staging"),
                 false,
@@ -528,6 +564,7 @@ public partial class JobWizardViewModel : ObservableObject
                     string.IsNullOrWhiteSpace(NetworkDomain) ? null : NetworkDomain.Trim());
             }
 
+            int? parsedLimit = int.TryParse(LimitUploadKbpsText?.Trim(), out var kbpsVal) && kbpsVal > 0 ? kbpsVal : null;
             var payload = UiFriendlyHelpers.CreateBackupJobPayload(
                 jobId: JobId,
                 displayName: DisplayName,
@@ -543,7 +580,11 @@ public partial class JobWizardViewModel : ObservableObject
                 extraSourcePaths: ExtraSourceFolders,
                 excludePatterns: UiFriendlyHelpers.ParseLinesOrCommaList(ExcludePatternsText),
                 sourceCredentials: smbCreds,
-                clearSourceCredentials: ClearSavedNetworkCredentials && smbCreds == null);
+                clearSourceCredentials: ClearSavedNetworkCredentials && smbCreds == null,
+                dayOfWeek: IsWeeklySchedule ? SelectedWeekDay?.DayOfWeek : null,
+                useVss: UseVss,
+                limitUploadKbps: parsedLimit,
+                compressionMode: SelectedCompressionOption?.Mode);
             var response = await _ipcClient.SendCommandAsync(IpcCommands.SaveJob, payload);
 
             if (response.Accepted)

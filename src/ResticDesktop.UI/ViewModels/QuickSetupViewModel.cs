@@ -39,13 +39,19 @@ public partial class QuickSetupViewModel : ObservableObject
     [ObservableProperty] private string _passwordCopiedNotice = string.Empty;
 
     [ObservableProperty] private ScheduleFrequencyOption _selectedFrequency;
+    [ObservableProperty] private WeekDayOption _selectedWeekDay = UiFriendlyHelpers.WeekDays[4];
     [ObservableProperty] private string _selectedHour = "20";
     [ObservableProperty] private string _selectedMinute = "30";
     [ObservableProperty] private RetentionChoiceOption _selectedRetention;
     [ObservableProperty] private bool _runFirstBackupNow = true;
     public bool IsScheduleActive => !string.Equals(SelectedFrequency?.Kind, "paused", StringComparison.OrdinalIgnoreCase);
+    public bool IsWeeklySchedule => string.Equals(SelectedFrequency?.Kind, "weekly", StringComparison.OrdinalIgnoreCase);
 
-    partial void OnSelectedFrequencyChanged(ScheduleFrequencyOption value) => OnPropertyChanged(nameof(IsScheduleActive));
+    partial void OnSelectedFrequencyChanged(ScheduleFrequencyOption value)
+    {
+        OnPropertyChanged(nameof(IsScheduleActive));
+        OnPropertyChanged(nameof(IsWeeklySchedule));
+    }
 
     [ObservableProperty] private bool _hasExistingStorage = false;
     [ObservableProperty] private RepositoryChoiceItem? _selectedExistingStorage;
@@ -70,6 +76,7 @@ public partial class QuickSetupViewModel : ObservableObject
 
     public ObservableCollection<RepositoryChoiceItem> ExistingStorageLocations { get; } = new();
     public IReadOnlyList<ScheduleFrequencyOption> FrequencyOptions => UiFriendlyHelpers.ScheduleFrequencies;
+    public IReadOnlyList<WeekDayOption> WeekDayOptions => UiFriendlyHelpers.WeekDays;
     public IReadOnlyList<string> HourOptions => UiFriendlyHelpers.ScheduleHours;
     public IReadOnlyList<string> MinuteOptions => UiFriendlyHelpers.ScheduleMinutes;
     public IReadOnlyList<RetentionChoiceOption> RetentionOptions => UiFriendlyHelpers.RetentionChoices;
@@ -324,7 +331,8 @@ public partial class QuickSetupViewModel : ObservableObject
                 enableMirror: false,
                 mirrorPath: null,
                 jobEnabled: true,
-                sourceCredentials: smbCreds);
+                sourceCredentials: smbCreds,
+                dayOfWeek: IsWeeklySchedule ? SelectedWeekDay?.DayOfWeek : null);
 
             var jobResp = await _ipcClient.SendCommandAsync(IpcCommands.SaveJob, jobPayload);
             if (!jobResp.Accepted)

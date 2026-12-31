@@ -226,6 +226,13 @@
                         </StackPanel>
                     </Grid>
 
+                    <StackPanel Margin="0,0,0,12" MaxWidth="220" HorizontalAlignment="Left"
+                                Visibility="{Binding IsWeeklySchedule, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                        <TextBlock Text="Day of week" Style="{StaticResource BcaFieldLabelStyle}"/>
+                        <ComboBox ItemsSource="{Binding WeekDayOptions}" SelectedItem="{Binding SelectedWeekDay, Mode=TwoWay}"
+                                  DisplayMemberPath="Label" Style="{StaticResource BcaComboBoxStyle}"/>
+                    </StackPanel>
+
                     <CheckBox IsChecked="{Binding RunFirstBackupNow, Mode=TwoWay}" Style="{StaticResource BcaToggleSwitchStyle}"
                               Content="Back up after saving"/>
                 </StackPanel>

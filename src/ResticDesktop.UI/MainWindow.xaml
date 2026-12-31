@@ -809,15 +809,17 @@
                                                 <TextBlock Grid.Row="4" Text="Mirror" Style="{StaticResource TaskCaptionStyle}"/>
                                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MirrorStatusLabel}" ToolTip="{Binding MirrorVersionSubtext}" Style="{StaticResource TaskValueStyle}"/>
                                             </Grid>
-                                            <!-- Optional Subtle Running Progress Strip (Only While Actively Running) -->
+                                            <!-- Live Running Progress Strip (Determinate % when transferring, Indeterminate while scanning) -->
                                             <Grid Margin="0,0,0,10" Visibility="{Binding IsRunning, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <ProgressBar Grid.Column="0" IsIndeterminate="True" Height="3" VerticalAlignment="Center"
+                                                <ProgressBar Grid.Column="0" Height="4" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                                                             Value="{Binding ProgressPercent}"
+                                                             IsIndeterminate="{Binding HasDeterminateProgress, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
                                                              Foreground="{DynamicResource BcaActionLinkBrush}" Background="{DynamicResource BcaDividerBrush}" BorderThickness="0" Margin="0,0,12,0"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding RunningElapsedText}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding RunningProgressDisplay}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
                                             </Grid>
 
                                             <!-- 3. SINGLE CONTEXTUAL NOTICE LINE (Borderless, Zero Duplicate Warnings) -->
@@ -1169,21 +1171,29 @@
                                             </DataGridTextColumn.ElementStyle>
                                         </DataGridTextColumn>
                                         <DataGridTextColumn Header="Observed size" Binding="{Binding FormattedSize}" Width="105"/>
-                                        <DataGridTemplateColumn Header="Actions" Width="320">
+                                        <DataGridTemplateColumn Header="Actions" Width="395">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Verify" FontSize="12.5" Margin="0,0,8,0"
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Sync" FontSize="12.5" Margin="0,0,6,0"
+                                                                ToolTip="Load existing backup versions from this storage"
+                                                                Command="{Binding DataContext.SyncRepoSnapshotsCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Verify" FontSize="12.5" Margin="0,0,6,0"
                                                                 ToolTip="Check backup index and metadata"
                                                                 Command="{Binding DataContext.CheckRepositoryMetadataCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                                 CommandParameter="{Binding}"/>
-                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Check 10%" FontSize="12.5" Margin="0,0,8,0"
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Check 10%" FontSize="12.5" Margin="0,0,6,0"
                                                                 ToolTip="Verify a 10% sample of stored data"
                                                                 Command="{Binding DataContext.CheckRepositorySubsetCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                                 CommandParameter="{Binding}"/>
-                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Preview cleanup" FontSize="12.5" Margin="0,0,8,0"
-                                                                ToolTip="Review expired versions"
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Cleanup" FontSize="12.5" Margin="0,0,6,0"
+                                                                ToolTip="Preview expired versions before cleanup"
                                                                 Command="{Binding DataContext.PreviewRepoCleanupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Unlock" FontSize="12.5" Margin="0,0,6,0"
+                                                                ToolTip="Clear stale repository locks after an unexpected shutdown"
+                                                                Command="{Binding DataContext.UnlockRepositoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                                 CommandParameter="{Binding}"/>
                                                         <Button Style="{StaticResource OptionCLinkButtonStyle}" Content="Remove" FontSize="12.5" Foreground="{DynamicResource BcaDangerFgBrush}"
                                                                 ToolTip="Unlink storage without deleting backup files"
@@ -1953,6 +1963,81 @@
                                                 Content="Retry" AutomationProperties.Name="Reconnect to background service"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
+
+                                <!-- System Tray & Notifications -->
+                                <StackPanel Margin="0,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock Text="Tray and alerts" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                            <TextBlock Text="Keep icon in tray when closed and notify on backup issues." FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding CloseToTrayEnabled, Mode=TwoWay}" Style="{StaticResource BcaToggleSwitchStyle}"
+                                                      Content="Minimize to tray" Margin="0,0,16,0" AutomationProperties.Name="Minimize to system tray on close"/>
+                                            <CheckBox IsChecked="{Binding DesktopNotificationsEnabled, Mode=TwoWay}" Style="{StaticResource BcaToggleSwitchStyle}"
+                                                      Content="Desktop alerts" Margin="0,0,14,0" AutomationProperties.Name="Show desktop alerts on backup issues"/>
+                                            <Button Command="{Binding ToggleWebhookEditorCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
+                                                    Content="Webhook" AutomationProperties.Name="Configure webhook notifications"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Expandable Optional Webhook Panel -->
+                                    <Border Background="{DynamicResource BcaSubtleSurfaceBrush}" BorderBrush="{DynamicResource BcaBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,10,0,2"
+                                            Visibility="{Binding IsWebhookEditorOpen, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding WebhookEnabled, Mode=TwoWay}" Style="{StaticResource BcaToggleSwitchStyle}"
+                                                          Content="Send HTTPS webhook notifications" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <CheckBox IsChecked="{Binding WebhookNotifyOnFailure, Mode=TwoWay}" Content="On issue" FontSize="12.5" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                                    <CheckBox IsChecked="{Binding WebhookNotifyOnSuccess, Mode=TwoWay}" Content="On success" FontSize="12.5" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid Grid.Column="0" Margin="0,0,8,0">
+                                                    <TextBox Text="{Binding WebhookUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource BcaTextBoxStyle}" Height="32"
+                                                             AutomationProperties.Name="Webhook HTTPS URL"/>
+                                                    <TextBlock Text="https://hooks.example.com/..." IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,10,0" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding WebhookUrl}" Value="">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Grid>
+                                                <Button Grid.Column="1" Command="{Binding TestWebhookCommand}"
+                                                        IsEnabled="{Binding IsTestingWebhook, Converter={x:Static vm:InverseBooleanConverter.Instance}}"
+                                                        Style="{StaticResource BcaOutlineButtonStyle}" Content="Test" Padding="12,5" Margin="0,0,8,0"/>
+                                                <Button Grid.Column="2" Command="{Binding SaveWebhookSettingsCommand}"
+                                                        Style="{StaticResource BcaSecondaryButtonStyle}" Content="Save" Padding="14,5"/>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding WebhookStatusMessage}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,6,0,0"
+                                                       Visibility="{Binding WebhookStatusMessage, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
 
                                 <Border Height="1" Background="{DynamicResource BcaDividerBrush}"/>
 

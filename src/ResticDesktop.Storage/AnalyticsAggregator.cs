@@ -894,7 +894,9 @@ public class AnalyticsAggregator
 
             var jobTz = ResolveTimeZone(rev.Schedule.TimezoneId);
             bool isWeekly = rev.Schedule.Kind.Equals("weekly", StringComparison.OrdinalIgnoreCase);
-            var targetDow = TimeZoneInfo.ConvertTimeFromUtc(revStart, jobTz).DayOfWeek;
+            var targetDow = rev.Schedule.DayOfWeek.HasValue && rev.Schedule.DayOfWeek.Value is >= 0 and <= 6
+                ? (DayOfWeek)rev.Schedule.DayOfWeek.Value
+                : TimeZoneInfo.ConvertTimeFromUtc(revStart, jobTz).DayOfWeek;
 
             var firstDate = TimeZoneInfo.ConvertTimeFromUtc(winStart, jobTz).Date.AddDays(-1);
             var lastDate = TimeZoneInfo.ConvertTimeFromUtc(winEnd, jobTz).Date.AddDays(1);
@@ -1155,9 +1157,11 @@ public class AnalyticsAggregator
 
         if (string.Equals(kind, "weekly", StringComparison.OrdinalIgnoreCase))
         {
-            var effectiveLocalDay = effectiveUtc > DateTime.MinValue
-                ? TimeZoneInfo.ConvertTimeFromUtc(effectiveUtc, tz).DayOfWeek
-                : DayOfWeek.Monday;
+            var effectiveLocalDay = rev.Schedule.DayOfWeek.HasValue && rev.Schedule.DayOfWeek.Value is >= 0 and <= 6
+                ? (DayOfWeek)rev.Schedule.DayOfWeek.Value
+                : (effectiveUtc > DateTime.MinValue
+                    ? TimeZoneInfo.ConvertTimeFromUtc(effectiveUtc, tz).DayOfWeek
+                    : DayOfWeek.Monday);
             for (int dayOffset = 0; dayOffset <= 14; dayOffset++)
             {
                 var localDate = localAnchor.Date.AddDays(dayOffset);

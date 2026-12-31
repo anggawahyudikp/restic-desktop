@@ -16,6 +16,16 @@ public record RetentionChoiceOption(string Label, string Duration)
     public override string ToString() => Label;
 }
 
+public record WeekDayOption(string Label, int DayOfWeek)
+{
+    public override string ToString() => Label;
+}
+
+public record CompressionOption(string Label, string Mode)
+{
+    public override string ToString() => Label;
+}
+
 public static class UiFriendlyHelpers
 {
     public static readonly IReadOnlyList<ScheduleFrequencyOption> ScheduleFrequencies = new List<ScheduleFrequencyOption>
@@ -40,6 +50,69 @@ public static class UiFriendlyHelpers
     {
         "00", "15", "30", "45"
     };
+
+    public static readonly IReadOnlyList<WeekDayOption> WeekDays = new List<WeekDayOption>
+    {
+        new("Monday", (int)DayOfWeek.Monday),
+        new("Tuesday", (int)DayOfWeek.Tuesday),
+        new("Wednesday", (int)DayOfWeek.Wednesday),
+        new("Thursday", (int)DayOfWeek.Thursday),
+        new("Friday", (int)DayOfWeek.Friday),
+        new("Saturday", (int)DayOfWeek.Saturday),
+        new("Sunday", (int)DayOfWeek.Sunday)
+    };
+
+    public static readonly IReadOnlyList<CompressionOption> CompressionModes = new List<CompressionOption>
+    {
+        new("Auto", "auto"),
+        new("Maximum", "max"),
+        new("Off", "off")
+    };
+
+    private static readonly string UiSettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "ResticDesktop",
+        "ui_settings.json");
+
+    public static bool LoadBoolUiSetting(string key, bool defaultValue)
+    {
+        try
+        {
+            if (File.Exists(UiSettingsPath))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(UiSettingsPath));
+                if (doc.RootElement.TryGetProperty(key, out var val) &&
+                    (val.ValueKind == System.Text.Json.JsonValueKind.True || val.ValueKind == System.Text.Json.JsonValueKind.False))
+                {
+                    return val.GetBoolean();
+                }
+            }
+        }
+        catch { }
+        return defaultValue;
+    }
+
+    public static void SaveBoolUiSetting(string key, bool value)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(UiSettingsPath);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+            var dict = new Dictionary<string, object?>();
+            if (File.Exists(UiSettingsPath))
+            {
+                try
+                {
+                    var existing = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(UiSettingsPath));
+                    if (existing != null) dict = existing;
+                }
+                catch { }
+            }
+            dict[key] = value;
+            File.WriteAllText(UiSettingsPath, System.Text.Json.JsonSerializer.Serialize(dict));
+        }
+        catch { }
+    }
 
     public static string GenerateReadablePassphrase()
     {
@@ -133,7 +206,11 @@ public static class UiFriendlyHelpers
         IEnumerable<string>? extraSourcePaths = null,
         IEnumerable<string>? excludePatterns = null,
         SmbSourceCredentials? sourceCredentials = null,
-        bool clearSourceCredentials = false)
+        bool clearSourceCredentials = false,
+        int? dayOfWeek = null,
+        bool useVss = false,
+        int? limitUploadKbps = null,
+        string? compressionMode = null)
     {
         var revId = $"rev_{Guid.NewGuid():N}";
         var allPaths = new List<string>();
@@ -190,7 +267,15 @@ public static class UiFriendlyHelpers
             JobId: jobId,
             SourceRoots: sourceRoots,
             Excludes: excludes,
-            Schedule: new ScheduleConfig(Kind: scheduleKind, LocalTime: scheduleTime, TimezoneId: timezoneId, CatchUpMode: "once"),
+            Schedule: new ScheduleConfig(
+                Kind: scheduleKind,
+                LocalTime: scheduleTime,
+                TimezoneId: timezoneId,
+                CatchUpMode: "once",
+                DayOfWeek: string.Equals(scheduleKind, "weekly", StringComparison.OrdinalIgnoreCase) ? dayOfWeek : null,
+                UseVss: useVss,
+                LimitUploadKbps: limitUploadKbps is > 0 ? limitUploadKbps : null,
+                CompressionMode: string.IsNullOrWhiteSpace(compressionMode) ? null : compressionMode),
             Retention: new RetentionPolicy(Enabled: true, Kind: "keep_within", Duration: retentionDuration, Ownership: "this_job"),
             Mirror: new MirrorConfig(Enabled: enableMirror, Required: false, RootPath: enableMirror ? mirrorPath : null, Mode: "generation_staging"),
             AllowEmpty: false,

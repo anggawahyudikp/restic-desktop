@@ -109,6 +109,21 @@ public static class TaskBoardProjectionBuilder
             card.ActiveRunStartedUtc = item.ActiveRun.StartedAtUtc;
             card.ActiveBackupCompletedUtc = item.ActiveRun.BackupCompletedAtUtc;
             card.ActiveRunPhase = item.ActiveRun.CurrentPhase;
+            if (item.ActiveRun.PercentDone.HasValue)
+            {
+                card.HasDeterminateProgress = true;
+                card.ProgressPercent = Math.Clamp(item.ActiveRun.PercentDone.Value, 0.0, 100.0);
+                var parts = new List<string> { $"{Math.Round(card.ProgressPercent):0}%" };
+                if (item.ActiveRun.BytesDone.HasValue && item.ActiveRun.TotalBytes is > 0)
+                {
+                    parts.Add($"{AnalyticsAggregator.FormatBytes(item.ActiveRun.BytesDone.Value)} / {AnalyticsAggregator.FormatBytes(item.ActiveRun.TotalBytes.Value)}");
+                }
+                if (item.ActiveRun.SecondsRemaining is > 0)
+                {
+                    parts.Add($"~{AnalyticsAggregator.FormatDuration(item.ActiveRun.SecondsRemaining.Value)} left");
+                }
+                card.RunningProgressSummary = string.Join(" · ", parts);
+            }
         }
 
         // Refresh clock first so IsOverdue is computed before projecting MirrorStatusLabel
@@ -343,7 +358,9 @@ public static class TaskBoardProjectionBuilder
         return rev.Schedule.Kind.ToLowerInvariant() switch
         {
             "daily" => "Daily",
-            "weekly" => "Weekly",
+            "weekly" => rev.Schedule.DayOfWeek.HasValue && rev.Schedule.DayOfWeek.Value is >= 0 and <= 6
+                ? $"Weekly · {((DayOfWeek)rev.Schedule.DayOfWeek.Value).ToString()[..3]}"
+                : "Weekly",
             _ => rev.Schedule.Kind
         };
     }
@@ -354,6 +371,12 @@ public static class TaskBoardProjectionBuilder
         var hhmm = rev.Schedule.LocalTime.Length >= 5 ? rev.Schedule.LocalTime[..5] : rev.Schedule.LocalTime;
         var offset = AnalyticsAggregator.FormatUtcOffsetLabel(tz, nowUtc);
         if (isPaused) return $"Paused · Configured zone {rev.Schedule.TimezoneId} ({offset})";
-        return $"{BuildScheduleBrief(job, rev, false)} at {hhmm} · {rev.Schedule.TimezoneId} ({offset})";
+        var baseText = $"{BuildScheduleBrief(job, rev, false)} at {hhmm} · {rev.Schedule.TimezoneId} ({offset})";
+        var extras = new List<string>();
+        if (rev.Schedule.UseVss) extras.Add("VSS");
+        if (rev.Schedule.LimitUploadKbps is > 0) extras.Add($"{rev.Schedule.LimitUploadKbps} KB/s limit");
+        if (!string.IsNullOrWhiteSpace(rev.Schedule.CompressionMode) && !string.Equals(rev.Schedule.CompressionMode, "auto", StringComparison.OrdinalIgnoreCase))
+            extras.Add($"Compression: {rev.Schedule.CompressionMode}");
+        return extras.Count > 0 ? $"{baseText} · {string.Join(" · ", extras)}" : baseText;
     }
 }

@@ -11,6 +11,7 @@ public sealed class TrayIconHelper : IDisposable
 {
     private const int WmTrayCallback = 0x8000 + 42;
     private const int WmLButtonDblClk = 0x0203;
+    private const int WmRButtonUp = 0x0205;
     private const int NimAdd = 0x00000000;
     private const int NimModify = 0x00000001;
     private const int NimDelete = 0x00000002;
@@ -20,6 +21,19 @@ public sealed class TrayIconHelper : IDisposable
     private const int NifInfo = 0x00000010;
     private const int NiifInfo = 0x00000001;
     private const int NiifError = 0x00000003;
+    private const uint MfString = 0x00000000;
+    private const uint MfSeparator = 0x00000800;
+    private const uint TpmReturnCmd = 0x0100;
+    private const uint TpmRightButton = 0x0002;
+    private const uint CmdOpen = 1001;
+    private const uint CmdQuit = 1002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointStruct
+    {
+        public int X;
+        public int Y;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NotifyIconData
@@ -53,16 +67,36 @@ public sealed class TrayIconHelper : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool AppendMenuW(IntPtr hMenu, uint uFlags, UIntPtr uIDNewItem, string? lpNewItem);
+
+    [DllImport("user32.dll")]
+    private static extern uint TrackPopupMenuEx(IntPtr hMenu, uint uFlags, int x, int y, IntPtr hwnd, IntPtr lptpm);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyMenu(IntPtr hMenu);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out PointStruct lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private readonly Window _window;
+    private readonly Action? _onQuitRequested;
     private readonly IntPtr _hwnd;
     private readonly HwndSource? _hwndSource;
     private IntPtr _iconHandle;
     private bool _added;
     private bool _disposed;
 
-    public TrayIconHelper(Window window)
+    public TrayIconHelper(Window window, Action? onQuitRequested = null)
     {
         _window = window;
+        _onQuitRequested = onQuitRequested;
         var helper = new WindowInteropHelper(window);
         _hwnd = helper.Handle;
         if (_hwnd == IntPtr.Zero) return;
@@ -110,20 +144,66 @@ public sealed class TrayIconHelper : IDisposable
         uID = 1001
     };
 
+    private void RestoreWindow()
+    {
+        _window.Dispatcher.BeginInvoke(() =>
+        {
+            _window.Show();
+            if (_window.WindowState == WindowState.Minimized)
+            {
+                _window.WindowState = WindowState.Normal;
+            }
+            _window.Activate();
+        });
+    }
+
+    private void ShowContextMenu()
+    {
+        var menu = CreatePopupMenu();
+        if (menu == IntPtr.Zero) return;
+        try
+        {
+            AppendMenuW(menu, MfString, (UIntPtr)CmdOpen, "Open Restic Desktop");
+            AppendMenuW(menu, MfSeparator, UIntPtr.Zero, null);
+            AppendMenuW(menu, MfString, (UIntPtr)CmdQuit, "Quit");
+
+            GetCursorPos(out var pt);
+            SetForegroundWindow(_hwnd);
+            uint cmd = TrackPopupMenuEx(menu, TpmReturnCmd | TpmRightButton, pt.X, pt.Y, _hwnd, IntPtr.Zero);
+            if (cmd == CmdOpen)
+            {
+                RestoreWindow();
+            }
+            else if (cmd == CmdQuit)
+            {
+                _window.Dispatcher.BeginInvoke(() =>
+                {
+                    if (_onQuitRequested != null) _onQuitRequested();
+                    else _window.Close();
+                });
+            }
+        }
+        finally
+        {
+            DestroyMenu(menu);
+        }
+    }
+
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmTrayCallback && (int)lParam == WmLButtonDblClk)
+        if (msg == WmTrayCallback)
         {
-            _window.Dispatcher.BeginInvoke(() =>
+            int evt = (int)lParam;
+            if (evt == WmLButtonDblClk)
             {
-                if (_window.WindowState == WindowState.Minimized)
-                {
-                    _window.WindowState = WindowState.Normal;
-                }
-                _window.Show();
-                _window.Activate();
-            });
-            handled = true;
+                RestoreWindow();
+                handled = true;
+            }
+            else if (evt == WmRButtonUp)
+            {
+                ShowContextMenu();
+                handled = true;
+            }
         }
         return IntPtr.Zero;
     }

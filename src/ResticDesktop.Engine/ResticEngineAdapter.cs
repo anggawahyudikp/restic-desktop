@@ -22,11 +22,15 @@ public interface IResticEngineAdapter
     bool VerifyEngineBinary(out string versionString, out string error);
     Task<ResticExecutionResult> InitRepositoryAsync(string repositoryUri, string password, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
     Task<ResticExecutionResult> BackupAsync(string repositoryUri, string password, IEnumerable<string> sourcePaths, IEnumerable<string> tags, IEnumerable<string>? excludes = null, Dictionary<string, string>? envVars = null, Action<string>? onProgressJson = null, string? diskLogPath = null, string? diskStderrPath = null, CancellationToken ct = default);
+    Task<ResticExecutionResult> BackupWithOptionsAsync(string repositoryUri, string password, IEnumerable<string> sourcePaths, IEnumerable<string> tags, IEnumerable<string>? excludes = null, Dictionary<string, string>? envVars = null, Action<string>? onProgressJson = null, string? diskLogPath = null, string? diskStderrPath = null, bool useVss = false, int? limitUploadKbps = null, string? compressionMode = null, CancellationToken ct = default)
+        => BackupAsync(repositoryUri, password, sourcePaths, tags, excludes, envVars, onProgressJson, diskLogPath, diskStderrPath, ct);
     Task<List<ResticSnapshotItem>> ListSnapshotsAsync(string repositoryUri, string password, IEnumerable<string>? tags = null, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
     Task<List<ResticSnapshotNode>> ListSnapshotFilesAsync(string repositoryUri, string password, string snapshotId, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
     Task<ResticExecutionResult> RestoreSnapshotAsync(string repositoryUri, string password, string snapshotId, string targetDir, IEnumerable<string>? includePaths = null, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
     Task<ResticExecutionResult> ForgetAndPruneAsync(string repositoryUri, string password, IEnumerable<string> snapshotIdsToForget, bool executePrune, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
     Task<ResticExecutionResult> CheckRepositoryAsync(string repositoryUri, string password, bool readDataSubset = false, Dictionary<string, string>? envVars = null, CancellationToken ct = default);
+    Task<ResticExecutionResult> UnlockRepositoryAsync(string repositoryUri, string password, Dictionary<string, string>? envVars = null, CancellationToken ct = default)
+        => Task.FromResult(new ResticExecutionResult(-1, OperationState.Failed, null, 0, 0, 0, 0, 0, 0, string.Empty, string.Empty, "Unlock not implemented."));
 }
 
 public class ResticEngineAdapter : IResticEngineAdapter
@@ -142,19 +146,39 @@ public class ResticEngineAdapter : IResticEngineAdapter
         return await ExecuteResticAsync(repositoryUri, password, args, envVars, null, ct);
     }
 
-    public async Task<ResticExecutionResult> BackupAsync(
-        string repositoryUri,
-        string password,
+    public static List<string> BuildBackupCommandArgs(
         IEnumerable<string> sourcePaths,
         IEnumerable<string> tags,
         IEnumerable<string>? excludes = null,
-        Dictionary<string, string>? envVars = null,
-        Action<string>? onProgressJson = null,
-        string? diskLogPath = null,
-        string? diskStderrPath = null,
-        CancellationToken ct = default)
+        bool useVss = false,
+        int? limitUploadKbps = null,
+        string? compressionMode = null)
     {
         var args = new List<string> { "backup", "--json" };
+        var sources = sourcePaths.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+
+        // VSS only applies when at least one local Windows drive is backed up (not pure UNC/SMB shares)
+        bool hasLocalSource = sources.Any(s => !SmbNetworkHelper.IsUncPath(s));
+        if (useVss && hasLocalSource && OperatingSystem.IsWindows())
+        {
+            args.Add("--use-fs-snapshot");
+        }
+
+        if (limitUploadKbps.HasValue && limitUploadKbps.Value > 0)
+        {
+            args.Add("--limit-upload");
+            args.Add(limitUploadKbps.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (!string.IsNullOrWhiteSpace(compressionMode))
+        {
+            var mode = compressionMode.Trim().ToLowerInvariant();
+            if (mode is "auto" or "max" or "off")
+            {
+                args.Add("--compression");
+                args.Add(mode);
+            }
+        }
 
         foreach (var tag in tags)
         {
@@ -171,11 +195,43 @@ public class ResticEngineAdapter : IResticEngineAdapter
             }
         }
 
-        foreach (var src in sourcePaths)
+        foreach (var src in sources)
         {
             args.Add(src);
         }
 
+        return args;
+    }
+
+    public Task<ResticExecutionResult> BackupAsync(
+        string repositoryUri,
+        string password,
+        IEnumerable<string> sourcePaths,
+        IEnumerable<string> tags,
+        IEnumerable<string>? excludes = null,
+        Dictionary<string, string>? envVars = null,
+        Action<string>? onProgressJson = null,
+        string? diskLogPath = null,
+        string? diskStderrPath = null,
+        CancellationToken ct = default)
+        => BackupWithOptionsAsync(repositoryUri, password, sourcePaths, tags, excludes, envVars, onProgressJson, diskLogPath, diskStderrPath, false, null, null, ct);
+
+    public async Task<ResticExecutionResult> BackupWithOptionsAsync(
+        string repositoryUri,
+        string password,
+        IEnumerable<string> sourcePaths,
+        IEnumerable<string> tags,
+        IEnumerable<string>? excludes = null,
+        Dictionary<string, string>? envVars = null,
+        Action<string>? onProgressJson = null,
+        string? diskLogPath = null,
+        string? diskStderrPath = null,
+        bool useVss = false,
+        int? limitUploadKbps = null,
+        string? compressionMode = null,
+        CancellationToken ct = default)
+    {
+        var args = BuildBackupCommandArgs(sourcePaths, tags, excludes, useVss, limitUploadKbps, compressionMode);
         return await ExecuteResticAsync(repositoryUri, password, args, envVars, onProgressJson, ct, diskLogPath, diskStderrPath);
     }
 
@@ -352,6 +408,16 @@ public class ResticEngineAdapter : IResticEngineAdapter
             args.Add("--read-data-subset=1/10");
         }
 
+        return await ExecuteResticAsync(repositoryUri, password, args, envVars, null, ct);
+    }
+
+    public async Task<ResticExecutionResult> UnlockRepositoryAsync(
+        string repositoryUri,
+        string password,
+        Dictionary<string, string>? envVars = null,
+        CancellationToken ct = default)
+    {
+        var args = new List<string> { "unlock" };
         return await ExecuteResticAsync(repositoryUri, password, args, envVars, null, ct);
     }
 

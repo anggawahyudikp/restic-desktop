@@ -23,7 +23,13 @@ public record TaskBoardActiveRunInfo(
     PhaseName? CurrentPhase,
     DateTime StartedAtUtc,
     DateTime? BackupCompletedAtUtc,
-    string? SavedSnapshotId
+    string? SavedSnapshotId,
+    double? PercentDone = null,
+    long? BytesDone = null,
+    long? TotalBytes = null,
+    long? FilesDone = null,
+    long? TotalFiles = null,
+    int? SecondsRemaining = null
 );
 
 public record TaskBoardSnapshotSummary(

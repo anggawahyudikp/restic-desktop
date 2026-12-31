@@ -41,8 +41,13 @@ public static class IpcCommands
     public const string PreviewCleanup = "PreviewCleanup";
     public const string CommitCleanup = "CommitCleanup";
     public const string CheckRepository = "CheckRepository";
+    public const string UnlockRepository = "UnlockRepository";
+    public const string SyncSnapshots = "SyncSnapshots";
     public const string TestConnection = "TestConnection";
     public const string TestSourceAccess = "TestSourceAccess";
+    public const string GetWebhookSettings = "GetWebhookSettings";
+    public const string SaveWebhookSettings = "SaveWebhookSettings";
+    public const string TestWebhook = "TestWebhook";
     public const string ExportReport = "ExportReport";
     public const string ExportDiagnostics = "ExportDiagnostics";
     public const string DeleteJob = "DeleteJob";

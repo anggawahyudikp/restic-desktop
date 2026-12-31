@@ -21,6 +21,9 @@ public class RecoveryKitData
     public Dictionary<string, string> RepositoriesAndPassphrases { get; set; } = new();
     public Dictionary<string, string> ProviderSecrets { get; set; } = new();
     public List<RepositoryConfig> Repositories { get; set; } = new();
+    public List<JobConfig>? Jobs { get; set; }
+    public List<JobRevision>? JobRevisions { get; set; }
+    public Dictionary<string, string>? SourceSecrets { get; set; }
 }
 
 public static class RecoveryKitManager

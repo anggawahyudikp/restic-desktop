@@ -8,6 +8,7 @@ namespace ResticDesktop.UI;
 public partial class MainWindow : Window
 {
     private Views.TrayIconHelper? _trayIcon;
+    private bool _isExplicitQuit;
 
     public MainWindow()
     {
@@ -21,16 +22,44 @@ public partial class MainWindow : Window
             {
                 if (!AppDomain.CurrentDomain.FriendlyName.Contains("testhost", StringComparison.OrdinalIgnoreCase))
                 {
-                    _trayIcon ??= new Views.TrayIconHelper(this);
+                    _trayIcon ??= new Views.TrayIconHelper(this, () =>
+                    {
+                        _isExplicitQuit = true;
+                        Close();
+                    });
+
+                    if (DataContext is MainViewModel vm)
+                    {
+                        vm.DesktopNotificationRequested += OnDesktopNotificationRequested;
+                    }
                 }
             }
             catch { }
+        };
+
+        Closing += (_, e) =>
+        {
+            if (!_isExplicitQuit &&
+                !AppDomain.CurrentDomain.FriendlyName.Contains("testhost", StringComparison.OrdinalIgnoreCase) &&
+                DataContext is MainViewModel vm &&
+                vm.CloseToTrayEnabled &&
+                _trayIcon != null)
+            {
+                e.Cancel = true;
+                Hide();
+                if (vm.DesktopNotificationsEnabled && !vm.HasShownTrayHideHint)
+                {
+                    vm.HasShownTrayHideHint = true;
+                    _trayIcon.ShowNotification("Restic Desktop", "Still running in the system tray. Scheduled backups continue automatically.");
+                }
+            }
         };
 
         Closed += (_, _) =>
         {
             if (DataContext is MainViewModel vm)
             {
+                vm.DesktopNotificationRequested -= OnDesktopNotificationRequested;
                 vm.StopAutoRefresh();
             }
             _trayIcon?.Dispose();
@@ -38,6 +67,11 @@ public partial class MainWindow : Window
         };
 
         PreviewKeyDown += OnWindowPreviewKeyDown;
+    }
+
+    private void OnDesktopNotificationRequested(string title, string message, bool isError)
+    {
+        Dispatcher.BeginInvoke(() => _trayIcon?.ShowNotification(title, message, isError));
     }
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
