@@ -193,7 +193,7 @@ public sealed partial class GitHubUpdateCheckerService : IUpdateCheckerService
             .Take(3)
             .ToList();
 
-        var joined = string.Join(" · ", lines);
+        var joined = string.Join(", ", lines);
         return joined.Length > 200 ? joined[..197].TrimEnd() + "..." : joined;
     }
 
@@ -285,7 +285,7 @@ public sealed partial class GitHubUpdateCheckerService : IUpdateCheckerService
                 return new UpdateCheckResult(true, true, $"Version {release.NormalizedVersion} is available.", release);
             }
 
-            return new UpdateCheckResult(true, false, $"Up to date · v{CurrentVersion}", release);
+            return new UpdateCheckResult(true, false, "Up to date", release);
         }
         catch (TaskCanceledException)
         {

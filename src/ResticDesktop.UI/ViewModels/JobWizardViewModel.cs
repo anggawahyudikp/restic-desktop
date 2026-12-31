@@ -13,7 +13,7 @@ namespace ResticDesktop.UI.ViewModels;
 
 public record RepositoryChoiceItem(string RepositoryId, string Name, string BackendKind, string EndpointSecureUri)
 {
-    public string DisplayText => $"{Name} · {BackendKind} — {EndpointSecureUri}";
+    public string DisplayText => $"{Name}, {BackendKind} — {EndpointSecureUri}";
 }
 
 public partial class JobWizardViewModel : ObservableObject
@@ -467,7 +467,7 @@ public partial class JobWizardViewModel : ObservableObject
         ReviewExcludesSummary = excludes.Count > 0 ? string.Join(", ", excludes) : "None";
 
         ReviewStorageSummary = SelectedRepositoryChoice != null
-            ? $"{SelectedRepositoryChoice.Name} ({SelectedRepositoryChoice.BackendKind}) · {_redactor.RedactUri(SelectedRepositoryChoice.EndpointSecureUri)}"
+            ? $"{SelectedRepositoryChoice.Name} — {_redactor.RedactUri(SelectedRepositoryChoice.EndpointSecureUri)}"
             : RepositoryId;
 
         var nowUtc = UtcNowProvider();
@@ -477,13 +477,13 @@ public partial class JobWizardViewModel : ObservableObject
 
         if (isPaused)
         {
-            ReviewScheduleSummary = $"Manual only / Paused · {TimezoneId} ({offsetLabel})";
+            ReviewScheduleSummary = $"Manual only, {TimezoneId}";
             ReviewNextRunPreview = "Paused";
         }
         else
         {
             var hhmm = ScheduleTime.Length >= 5 ? ScheduleTime[..5] : ScheduleTime;
-            ReviewScheduleSummary = $"{ScheduleKind} at {hhmm} · {TimezoneId} ({offsetLabel})";
+            ReviewScheduleSummary = $"{ScheduleKind} at {hhmm}, {TimezoneId}";
 
             var tempJob = new JobConfig(JobId, DisplayName, RepositoryId, true, 3600, "preview");
             var tempRev = new JobRevision(
@@ -509,7 +509,7 @@ public partial class JobWizardViewModel : ObservableObject
 
         ReviewRetentionSummary = $"Keep backups for {RetentionDuration}";
         ReviewMirrorSummary = EnableMirror
-            ? $"Enabled (optional) · {MirrorPath.Trim()}"
+            ? $"Enabled, {MirrorPath.Trim()}"
             : "Mirror disabled";
 
         ReviewValidationWarnings.Clear();
@@ -589,7 +589,7 @@ public partial class JobWizardViewModel : ObservableObject
 
             if (response.Accepted)
             {
-                StatusMessage = $"Task saved · {DisplayName}";
+                StatusMessage = $"Task saved: {DisplayName}";
                 StatusColor = "#146C3E";
                 await Task.Delay(150);
                 RequestClose?.Invoke();

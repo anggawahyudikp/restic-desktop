@@ -45,7 +45,7 @@
                 <!-- PLAN HEADER -->
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                     <TextBlock Text="{Binding JobName}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding JobId, StringFormat='  ·  ID: {0}'}" FontSize="11.5" Foreground="{DynamicResource BcaTextMutedBrush}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding JobId, StringFormat='ID: {0}'}" FontSize="11.5" Foreground="{DynamicResource BcaTextMutedBrush}" FontFamily="Consolas" VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
 
                 <!-- 1. BACKUP DATES -->

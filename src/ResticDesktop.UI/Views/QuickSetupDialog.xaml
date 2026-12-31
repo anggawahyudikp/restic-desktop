@@ -61,7 +61,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <TextBlock Text="Network credentials" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
-                                <TextBlock Text="  ·  Optional" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Optional" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                             </StackPanel>
 
                             <Grid Margin="0,0,0,10">

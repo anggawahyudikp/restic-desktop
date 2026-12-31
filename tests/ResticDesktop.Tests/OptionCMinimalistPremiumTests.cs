@@ -554,7 +554,7 @@ public class OptionCMinimalistPremiumTests
         Assert.Equal("Completed", row.ResultLabel);
         Assert.Equal("Backup completed", row.Explanation);
         Assert.Equal("1 run", row.AttemptsSummary);
-        Assert.Equal("Check · Backup", row.OrderedPhasesSummary);
+        Assert.Equal("Check, Backup", row.OrderedPhasesSummary);
         Assert.DoesNotContain("NotRequired", row.OrderedPhasesSummary);
         Assert.Equal("No errors", row.ResultNoteDisplay);
         Assert.DoesNotContain("→ —", row.TimeRangeDisplay);

@@ -1,13 +1,10 @@
-Restic Desktop 1.3.0
+Restic Desktop 1.3.1
 
 What's new
-- Live backup progress showing percentage, transferred size, and estimated time remaining
-- Optional Windows VSS snapshot support for backing up open local files
-- Automatic retry on temporary network or NAS connection failures
-- Sync versions and Unlock stale locks directly from Storage
-- Minimize to system tray with right-click menu and desktop alerts on backup issues
-- Recovery Kit now includes tasks and encrypted NAS credentials (restored safely paused)
-- Weekly day-of-week selector, upload bandwidth limit, compression mode, and HTTPS webhooks
+- Natural macOS-style copywriting across Home, Tasks, Storage, Restore, Reports, and Settings
+- Removed repetitive dot-separated metadata, duplicate version numbers, and empty zero counters
+- Moved free disk space summary to Storage where it belongs
+- Cleaner footer status bar and human-readable progress and file selection labels
 
 Upgrade note
 Your existing tasks, encrypted credentials, and backup history are preserved automatically.

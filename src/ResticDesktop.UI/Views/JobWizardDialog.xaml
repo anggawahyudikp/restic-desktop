@@ -111,9 +111,9 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Network credentials" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
-                                    <TextBlock Text="  ·  Optional" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"
+                                    <TextBlock Text="Optional" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0"
                                                Visibility="{Binding HasSavedNetworkCredentials, Converter={x:Static vm:InverseBooleanToVisibilityConverter.Instance}}"/>
-                                    <TextBlock Text="  ·  Saved" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BcaSuccessFgBrush}" VerticalAlignment="Center"
+                                    <TextBlock Text="Saved" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BcaSuccessFgBrush}" VerticalAlignment="Center" Margin="8,0,0,0"
                                                Visibility="{Binding HasSavedNetworkCredentials, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}"/>
                                 </StackPanel>
                                 <Button Grid.Column="1" Content="Remove saved" Command="{Binding ClearSavedCredentialsCommand}"

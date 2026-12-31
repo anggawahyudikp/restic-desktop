@@ -226,7 +226,7 @@ public partial class TaskCardViewModel : ObservableObject
             {
                 HasClockWarning = true;
                 IsOverdue = false;
-                LastCompleteSecondaryText = showExplicitOffset ? $"Clock ahead · {snapOffset}" : "Clock ahead";
+                LastCompleteSecondaryText = showExplicitOffset ? $"Clock ahead, {snapOffset}" : "Clock ahead";
             }
             else
             {
@@ -237,13 +237,13 @@ public partial class TaskCardViewModel : ObservableObject
                 if (IsOverdue)
                 {
                     LastCompleteSecondaryText = showExplicitOffset
-                        ? $"{ageText} · Overdue · {snapOffset}"
-                        : $"{ageText} · Overdue";
+                        ? $"{ageText}, overdue, {snapOffset}"
+                        : $"{ageText}, overdue";
                 }
                 else
                 {
                     LastCompleteSecondaryText = showExplicitOffset
-                        ? $"{ageText} · {snapOffset}"
+                        ? $"{ageText}, {snapOffset}"
                         : ageText;
                 }
             }
@@ -287,7 +287,7 @@ public partial class TaskCardViewModel : ObservableObject
                 NextRunPrimaryText = nextLocal.ToString("dd MMM, HH:mm", CultureInfo.InvariantCulture);
             }
             var dateLine = nextLocal.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
-            NextRunSecondaryText = showExplicitOffset ? $"{dateLine} · {nextOffset}" : dateLine;
+            NextRunSecondaryText = showExplicitOffset ? $"{dateLine}, {nextOffset}" : dateLine;
         }
         else
         {
@@ -353,7 +353,7 @@ public partial class TaskCardViewModel : ObservableObject
             NextRunSecondaryText = "Reconnect to check";
             var updatedNote = string.IsNullOrWhiteSpace(OfflineUpdatedText)
                 ? "Cached data"
-                : $"Cached data · {OfflineUpdatedText}";
+                : $"Cached data, {OfflineUpdatedText.ToLowerInvariant()}";
             SetNotice(updatedNote, "Neutral", "Alert", "#556B80", "Reconnect", "Reconnect");
             NeedsAttention = true;
             return;
@@ -510,7 +510,7 @@ public partial class TaskCardViewModel : ObservableObject
         }
         else if (IsOverdue)
         {
-            SetState(IsPaused ? "Paused · Overdue" : "Overdue", "Bad", "Alert", "#AE3439");
+            SetState(IsPaused ? "Paused, overdue" : "Overdue", "Bad", "Alert", "#AE3439");
         }
         else if (isPartial)
         {
@@ -676,7 +676,7 @@ public partial class TaskHistoryRowViewModel : ObservableObject
                                   ExitCodeDisplay != "0";
             if (!hasError && !hasNonZeroExit) return "No errors";
             if (!hasError) return $"Exit code {ExitCodeDisplay}";
-            return hasNonZeroExit ? $"{ErrorDetailText} · Exit {ExitCodeDisplay}" : ErrorDetailText;
+            return hasNonZeroExit ? $"{ErrorDetailText}, exit {ExitCodeDisplay}" : ErrorDetailText;
         }
     }
     public string PrimaryNextActionLabel { get; init; } = string.Empty;

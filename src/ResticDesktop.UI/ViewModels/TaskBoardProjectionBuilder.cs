@@ -43,7 +43,11 @@ public static class TaskBoardProjectionBuilder
             SourceCountSummary = srcCountStr,
             RepositoryName = repoName,
             ScheduleBrief = schedBrief,
-            MetaLine = $"{srcCountStr} · {repoName} · {schedBrief}",
+            MetaLine = isPaused
+                ? $"Paused, {repoName}"
+                : (schedBrief.Equals("Manual", StringComparison.OrdinalIgnoreCase)
+                    ? $"Manual, {repoName}"
+                    : $"{schedBrief} to {repoName}"),
             IsPaused = isPaused,
             PauseMenuLabel = isPaused ? "Resume schedule" : "Pause schedule",
             IsExpanded = preserveExpanded,
@@ -52,7 +56,7 @@ public static class TaskBoardProjectionBuilder
                 ? string.Join(", ", item.Revision.Excludes)
                 : "None",
             StorageDetailSummary = item.Repository != null
-                ? $"{item.Repository.Name} · {redactor.RedactUri(item.Repository.EndpointSecureUri)}"
+                ? $"{item.Repository.Name} — {redactor.RedactUri(item.Repository.EndpointSecureUri)}"
                 : item.Job.RepositoryId,
             ScheduleDetailSummary = BuildScheduleDetail(item.Job, item.Revision, tz, nowUtc, isPaused),
             RetentionDetailSummary = item.Revision?.Retention.Enabled == true
@@ -113,16 +117,19 @@ public static class TaskBoardProjectionBuilder
             {
                 card.HasDeterminateProgress = true;
                 card.ProgressPercent = Math.Clamp(item.ActiveRun.PercentDone.Value, 0.0, 100.0);
-                var parts = new List<string> { $"{Math.Round(card.ProgressPercent):0}%" };
+                var pctStr = $"{Math.Round(card.ProgressPercent):0}%";
+                var details = new List<string>();
                 if (item.ActiveRun.BytesDone.HasValue && item.ActiveRun.TotalBytes is > 0)
                 {
-                    parts.Add($"{AnalyticsAggregator.FormatBytes(item.ActiveRun.BytesDone.Value)} / {AnalyticsAggregator.FormatBytes(item.ActiveRun.TotalBytes.Value)}");
+                    details.Add($"{AnalyticsAggregator.FormatBytes(item.ActiveRun.BytesDone.Value)} of {AnalyticsAggregator.FormatBytes(item.ActiveRun.TotalBytes.Value)}");
                 }
                 if (item.ActiveRun.SecondsRemaining is > 0)
                 {
-                    parts.Add($"~{AnalyticsAggregator.FormatDuration(item.ActiveRun.SecondsRemaining.Value)} left");
+                    details.Add($"about {AnalyticsAggregator.FormatDuration(item.ActiveRun.SecondsRemaining.Value)} left");
                 }
-                card.RunningProgressSummary = string.Join(" · ", parts);
+                card.RunningProgressSummary = details.Count > 0
+                    ? $"{pctStr} — {string.Join(", ", details)}"
+                    : pctStr;
             }
         }
 
@@ -207,7 +214,7 @@ public static class TaskBoardProjectionBuilder
             var pubLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(mirror.PromotedAtUtc.Value, DateTimeKind.Utc), tz);
             var pubStr = pubLocal.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
             card.MirrorPublicationSubtext = $"Published {pubStr}";
-            pubSuffix = $" · Published {pubStr}";
+            pubSuffix = $", published {pubStr}";
         }
         card.MirrorDetailSummary = $"{reqLabel}: {displayPath}{pubSuffix}";
 
@@ -232,7 +239,7 @@ public static class TaskBoardProjectionBuilder
             card.MirrorVersionSubtext = versionDateStr;
             card.CanOpenCopy = true;
             card.OpenCopyButtonLabel = "Open older mirror";
-            card.OpenCopyToolTip = $"Older mirror · {versionDateStr}";
+            card.OpenCopyToolTip = $"Older mirror from {versionDateStr}";
         }
     }
 
@@ -277,7 +284,7 @@ public static class TaskBoardProjectionBuilder
             })
             .ToList();
         var orderedPhases = visiblePhases is { Count: > 0 }
-            ? string.Join(" · ", visiblePhases)
+            ? string.Join(", ", visiblePhases)
             : "—";
 
         var errorLines = entry.Attempts
@@ -318,7 +325,7 @@ public static class TaskBoardProjectionBuilder
             _ => entry.TriggerKind
         };
         var activityLabel = includeTaskNameInActivity && !string.IsNullOrWhiteSpace(entry.JobName)
-            ? $"{entry.JobName} · {baseActivity}"
+            ? $"{entry.JobName}: {baseActivity}"
             : baseActivity;
 
         return new TaskHistoryRowViewModel
@@ -336,7 +343,7 @@ public static class TaskBoardProjectionBuilder
             SnapshotRefDisplay = !string.IsNullOrWhiteSpace(entry.SnapshotId)
                 ? (string.IsNullOrWhiteSpace(entry.SnapshotCompleteness) || string.Equals(entry.SnapshotCompleteness, "unknown", StringComparison.OrdinalIgnoreCase)
                     ? entry.SnapshotId[..Math.Min(10, entry.SnapshotId.Length)]
-                    : $"{entry.SnapshotId[..Math.Min(10, entry.SnapshotId.Length)]} · {char.ToUpperInvariant(entry.SnapshotCompleteness[0]) + entry.SnapshotCompleteness[1..]}")
+                    : $"{entry.SnapshotId[..Math.Min(10, entry.SnapshotId.Length)]}, {char.ToUpperInvariant(entry.SnapshotCompleteness[0]) + entry.SnapshotCompleteness[1..]}")
                 : "—",
             AttemptsSummary = entry.Attempts.Count switch
             {
@@ -359,7 +366,7 @@ public static class TaskBoardProjectionBuilder
         {
             "daily" => "Daily",
             "weekly" => rev.Schedule.DayOfWeek.HasValue && rev.Schedule.DayOfWeek.Value is >= 0 and <= 6
-                ? $"Weekly · {((DayOfWeek)rev.Schedule.DayOfWeek.Value).ToString()[..3]}"
+                ? $"{(DayOfWeek)rev.Schedule.DayOfWeek.Value}s"
                 : "Weekly",
             _ => rev.Schedule.Kind
         };
@@ -370,13 +377,13 @@ public static class TaskBoardProjectionBuilder
         if (rev == null) return "Schedule configuration unavailable";
         var hhmm = rev.Schedule.LocalTime.Length >= 5 ? rev.Schedule.LocalTime[..5] : rev.Schedule.LocalTime;
         var offset = AnalyticsAggregator.FormatUtcOffsetLabel(tz, nowUtc);
-        if (isPaused) return $"Paused · Configured zone {rev.Schedule.TimezoneId} ({offset})";
-        var baseText = $"{BuildScheduleBrief(job, rev, false)} at {hhmm} · {rev.Schedule.TimezoneId} ({offset})";
+        if (isPaused) return $"Paused, {rev.Schedule.TimezoneId} ({offset})";
+        var baseText = $"{BuildScheduleBrief(job, rev, false)} at {hhmm}, {rev.Schedule.TimezoneId}";
         var extras = new List<string>();
         if (rev.Schedule.UseVss) extras.Add("VSS");
         if (rev.Schedule.LimitUploadKbps is > 0) extras.Add($"{rev.Schedule.LimitUploadKbps} KB/s limit");
         if (!string.IsNullOrWhiteSpace(rev.Schedule.CompressionMode) && !string.Equals(rev.Schedule.CompressionMode, "auto", StringComparison.OrdinalIgnoreCase))
-            extras.Add($"Compression: {rev.Schedule.CompressionMode}");
-        return extras.Count > 0 ? $"{baseText} · {string.Join(" · ", extras)}" : baseText;
+            extras.Add($"Compression {rev.Schedule.CompressionMode}");
+        return extras.Count > 0 ? $"{baseText}, {string.Join(", ", extras)}" : baseText;
     }
 }

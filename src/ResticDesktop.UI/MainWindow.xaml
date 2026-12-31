@@ -317,12 +317,8 @@
                                         </Ellipse>
                                         <TextBlock Text="{Binding HomeExceptionHeadline}" Foreground="{DynamicResource BcaTextPrimaryBrush}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding HomeExceptionDetail}" FontSize="14" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="18,6,0,0" TextWrapping="Wrap"/>
-                                    <WrapPanel Orientation="Horizontal" Margin="18,10,0,0">
-                                        <TextBlock Text="{Binding TotalJobsDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaTextBodyBrush}"/>
-                                        <TextBlock Text="  ·  " FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
-                                        <TextBlock Text="{Binding HomeLocalCapacityDisplay}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
-                                    </WrapPanel>
+                                    <TextBlock Text="{Binding HomeExceptionDetail}" FontSize="14" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="18,6,0,0" TextWrapping="Wrap"
+                                               Visibility="{Binding HomeExceptionDetail, Converter={x:Static vm:StringNotEmptyToVisibilityConverter.Instance}}"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -993,7 +989,7 @@
                                                         </StackPanel>
                                                     </Grid>
 
-                                                    <TextBlock Text="{Binding Sources.Count, StringFormat='Folders · {0}'}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,0,8"/>
+                                                    <TextBlock Text="{Binding SourceCountSummary}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" Margin="0,0,0,8"/>
 
                                                     <ScrollViewer MaxHeight="210" VerticalScrollBarVisibility="Auto">
                                                         <ItemsControl ItemsSource="{Binding Sources}">
@@ -1121,7 +1117,10 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Storage" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="Storage" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding HomeLocalCapacityDisplay}" FontSize="13" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Command="{Binding OpenRecoveryKitDialogCommand}" Style="{StaticResource OptionCLinkButtonStyle}" Content="Recovery Kit" Margin="0,0,14,0"
                                         ToolTip="Export or import backup passwords"/>
@@ -1145,7 +1144,7 @@
                                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding CleanupPlanStatus, StringFormat='Cleanup review — {0}'}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BcaWarningFgBrush}"/>
                                     <TextBlock Text="{Binding CleanupPlanReason}" FontSize="13" Foreground="{DynamicResource BcaTextBodyBrush}" Margin="0,4,0,4" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding CleanupTargetCount, StringFormat='Expired backups queued for cleanup: {0}  ·  Plan ID: '}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}">
+                                    <TextBlock Text="{Binding CleanupTargetCount, StringFormat='Expired backups queued for cleanup: {0}, Plan ID: '}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}">
                                         <Run Text="{Binding CleanupPlanId}"/>
                                     </TextBlock>
                                 </StackPanel>
@@ -1333,7 +1332,7 @@
                                         <Button Grid.Column="1" Command="{Binding ClearSnapshotSelectionCommand}" Style="{StaticResource OptionCLinkButtonStyle}"
                                                 Content="Clear selection" IsEnabled="{Binding HasAnySnapshotTreeEntries}"/>
                                     </Grid>
-                                    <TextBlock Text="{Binding SnapshotSelectionSummary}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaActionLinkBrush}" Margin="0,2,0,3"/>
+                                    <TextBlock Text="{Binding SnapshotSelectionDisplay}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource BcaActionLinkBrush}" Margin="0,2,0,3"/>
                                     <TextBlock Text="{Binding SnapshotBrowserStatus}" Style="{StaticResource BcaSubtitleStyle}" TextWrapping="Wrap"/>
                                 </StackPanel>
 
@@ -1514,7 +1513,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Backup outcomes" Style="{StaticResource BcaSectionTitleStyle}" Margin="0,0,12,0"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                                Visibility="{Binding HasAnyDailyData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
                                         <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource BcaSuccessFgBrush}" Margin="0,0,5,0"/>
                                         <TextBlock Text="{Binding DailySuccessSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" Margin="0,0,12,0"/>
                                         <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource BcaWarningFgBrush}" Margin="0,0,5,0"/>
@@ -1525,7 +1525,7 @@
                                         <TextBlock Text="{Binding DailyMissedSummary}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}"/>
                                     </StackPanel>
                                 </Grid>
-                                <Grid Margin="0,0,0,12">
+                                <Grid Margin="0,0,0,12" Visibility="{Binding HasAnyDailyData, Converter={x:Static vm:BooleanToVisibilityConverter.Instance}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
@@ -2050,7 +2050,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="Updates" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
+                                                <TextBlock Text="Software update" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BcaTextPrimaryBrush}"/>
                                                 <TextBlock Text="{Binding AppVersionDisplay}" FontSize="12.5" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="8,1,0,0"/>
                                             </StackPanel>
                                             <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0">
@@ -2135,9 +2135,7 @@
                 </Button>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding FooterTimeZoneLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Text="  ·  " FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding FooterUpdatedLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="{Binding FooterUpdatedLabel}" ToolTip="{Binding FooterTimeZoneLabel}" FontSize="12" Foreground="{DynamicResource BcaTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <Button Command="{Binding CheckWorkerConnectionCommand}"
                             Style="{StaticResource OptionCQuietIconButtonStyle}"
                             MinWidth="24" MinHeight="24" Padding="4"

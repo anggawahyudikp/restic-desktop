@@ -277,8 +277,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _dailyPartialSummary = "0 partial";
     [ObservableProperty] private string _dailyFailedSummary = "0 failed";
     [ObservableProperty] private string _dailyMissedSummary = "0 missed";
-    [ObservableProperty] private string _dailyOtherSummary = "0 active · 0 cancelled";
-    [ObservableProperty] private string _analyticsCoverageSummary = "0 scheduled · 0 completed · 0 manual";
+    [ObservableProperty] private string _dailyOtherSummary = "0 active, 0 cancelled";
+    [ObservableProperty] private string _analyticsCoverageSummary = "0 scheduled, 0 completed, 0 manual";
     [ObservableProperty] private string _analyticsDurationSubtitle = "Backup step only, excluding queue wait.";
     [ObservableProperty] private bool _hasAnyDailyData = false;
     [ObservableProperty] private bool _hasAnySizeData = false;
@@ -383,6 +383,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _hasSucceededQuickRestore = false;
     [ObservableProperty] private string _snapshotBrowserStatus = "Select a version, then Browse files.";
     [ObservableProperty] private string _snapshotSelectionSummary = "0 items checked — restore all files";
+    public string SnapshotSelectionDisplay
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SnapshotSelectionSummary) || SnapshotSelectionSummary.StartsWith("0 ", StringComparison.Ordinal))
+                return "All files will be restored";
+            return SnapshotSelectionSummary.Replace("checked", "selected", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+    partial void OnSnapshotSelectionSummaryChanged(string value) => OnPropertyChanged(nameof(SnapshotSelectionDisplay));
     [ObservableProperty] private string _selectedRestoreReviewSummary = "Select a version.";
     [ObservableProperty] private string _selectedRestorePartialWarning = string.Empty;
     [ObservableProperty] private bool _hasSelectedRestorePartialWarning = false;
@@ -1088,7 +1098,7 @@ public partial class MainViewModel : ObservableObject
             RepositoryFilterOptions.Add(new("All storage", string.Empty));
             foreach (var r in repos)
             {
-                RepositoryFilterOptions.Add(new($"{r.Name} · {r.BackendKind}", r.RepositoryId));
+                RepositoryFilterOptions.Add(new(r.Name, r.RepositoryId));
             }
             SelectedRepositoryFilter = RepositoryFilterOptions.FirstOrDefault(x => x.RepositoryId == currentId)
                                        ?? RepositoryFilterOptions[0];
@@ -1123,10 +1133,10 @@ public partial class MainViewModel : ObservableObject
                 ? string.Join(", ", rev.SourceRoots.Select(s => s.Path))
                 : "—";
             var schedSummary = rev != null
-                ? $"{rev.Schedule.Kind} @ {rev.Schedule.LocalTime} · {rev.Schedule.TimezoneId}"
+                ? $"{rev.Schedule.Kind} at {rev.Schedule.LocalTime}, {rev.Schedule.TimezoneId}"
                 : "Unscheduled";
             var retSummary = rev?.Retention.Enabled == true
-                ? $"{rev.Retention.Kind} · {rev.Retention.Duration}"
+                ? $"{rev.Retention.Kind}, {rev.Retention.Duration}"
                 : "Disabled";
             var mirSummary = rev?.Mirror.Enabled == true
                 ? rev.Mirror.RootPath ?? "Enabled"
@@ -1164,7 +1174,7 @@ public partial class MainViewModel : ObservableObject
             foreach (var jd in JobDetails)
             {
                 var label = nameCounts.TryGetValue(jd.DisplayName, out var cnt) && cnt > 1
-                    ? $"{jd.DisplayName} · {jd.RepositoryName}"
+                    ? $"{jd.DisplayName} — {jd.RepositoryName}"
                     : jd.DisplayName;
                 RestoreJobFilterOptions.Add(new(label, jd.JobId));
             }
@@ -1437,7 +1447,7 @@ public partial class MainViewModel : ObservableObject
                 var msg = !string.IsNullOrWhiteSpace(card.AttentionBannerText)
                     ? card.AttentionBannerText
                     : $"{card.TaskName}: {card.StateLabel}";
-                DesktopNotificationRequested?.Invoke($"Backup issue · {card.TaskName}", msg, isErr);
+                DesktopNotificationRequested?.Invoke($"Backup issue on {card.TaskName}", msg, isErr);
             }
         }
     }
@@ -1460,8 +1470,8 @@ public partial class MainViewModel : ObservableObject
         {
             HomeExceptionHeadline = "Service offline";
             HomeExceptionDetail = TaskCards.Count > 0
-                ? $"Cached tasks · {LastRefreshedText}"
-                : "Check Windows Services.";
+                ? $"Showing last saved status ({LastRefreshedText.ToLowerInvariant()})."
+                : "Start Restic Desktop Worker in Windows Services.";
             HomeExceptionActionLabel = "Retry";
             HomeExceptionTone = "Bad";
             HomeSingleAffectedJobId = string.Empty;
@@ -1470,8 +1480,8 @@ public partial class MainViewModel : ObservableObject
 
         if (TaskCards.Count == 0)
         {
-            HomeExceptionHeadline = "No backup tasks";
-            HomeExceptionDetail = $"Add folders and a schedule.";
+            HomeExceptionHeadline = "No backup tasks yet";
+            HomeExceptionDetail = "Choose folders and a schedule to protect your files.";
             HomeExceptionActionLabel = "New task";
             HomeExceptionTone = "Neutral";
             HomeSingleAffectedJobId = string.Empty;
@@ -1485,9 +1495,11 @@ public partial class MainViewModel : ObservableObject
         {
             HomeSingleAffectedJobId = string.Empty;
             HomeExceptionHeadline = runningCount > 0
-                ? (runningCount == 1 ? "1 task running" : $"{runningCount} tasks running")
-                : "Up to date";
-            HomeExceptionDetail = $"{TaskCards.Count} {(TaskCards.Count == 1 ? "task" : "tasks")} monitored · {LastRefreshedText}";
+                ? (runningCount == 1 ? "1 backup running" : $"{runningCount} backups running")
+                : "All backups are up to date";
+            HomeExceptionDetail = LastRefreshedAtUtc.HasValue
+                ? $"Last checked at {LastRefreshedAtUtc.Value.ToLocalTime():HH:mm}"
+                : string.Empty;
             HomeExceptionActionLabel = "View tasks";
             HomeExceptionTone = "Good";
         }
@@ -1502,8 +1514,8 @@ public partial class MainViewModel : ObservableObject
             HomeExceptionHeadline = $"{single.TaskName}: {headlineIssue}";
             HomeExceptionDetail = !string.IsNullOrWhiteSpace(single.AttentionBannerText) &&
                                   !string.Equals(headlineIssue, single.AttentionBannerText, StringComparison.OrdinalIgnoreCase)
-                ? $"{single.AttentionBannerText} · {LastRefreshedText}"
-                : $"{LastRefreshedText}";
+                ? single.AttentionBannerText
+                : (LastRefreshedAtUtc.HasValue ? $"Last checked at {LastRefreshedAtUtc.Value.ToLocalTime():HH:mm}" : string.Empty);
             HomeExceptionActionLabel = single.HasPendingCleanup && string.Equals(single.StateTone, "Good", StringComparison.OrdinalIgnoreCase)
                 ? "Review"
                 : "View task";
@@ -1514,8 +1526,7 @@ public partial class MainViewModel : ObservableObject
             HomeSingleAffectedJobId = string.Empty;
             bool anyBad = needingAttention.Any(c => c.StateTone == "Bad");
             HomeExceptionHeadline = $"{needingAttention.Count} tasks need attention";
-            HomeExceptionDetail = string.Join(", ", needingAttention.Take(3).Select(c => $"{c.TaskName} ({c.StateLabel})")) +
-                                  $" · {LastRefreshedText}";
+            HomeExceptionDetail = string.Join(", ", needingAttention.Take(3).Select(c => $"{c.TaskName}: {c.StateLabel}"));
             HomeExceptionActionLabel = "View issues";
             HomeExceptionTone = anyBad ? "Bad" : "Warning";
         }
@@ -1593,7 +1604,7 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                WorkspaceNotice = $"Backup requested · {card.TaskName}";
+                WorkspaceNotice = $"Starting backup for {card.TaskName}";
                 if (!IsDemoMode)
                 {
                     await CheckWorkerConnectionAsync();
@@ -1708,8 +1719,8 @@ public partial class MainViewModel : ObservableObject
             {
                 choice = OlderMirrorPrompt(
                     "Older mirror",
-                    $"Mirror for '{card.TaskName}' · {copyTimeText}\n" +
-                    $"Last successful backup · {latestTimeText}\n\n" +
+                    $"Mirror for '{card.TaskName}': {copyTimeText}\n" +
+                    $"Last successful backup: {latestTimeText}\n\n" +
                     $"Choose a version.");
             }
 
@@ -1974,7 +1985,7 @@ public partial class MainViewModel : ObservableObject
             foreach (var card in TaskCards)
             {
                 var label = nameCounts.TryGetValue(card.TaskName, out var c) && c > 1
-                    ? $"{card.TaskName} · {card.RepositoryName}"
+                    ? $"{card.TaskName}, {card.RepositoryName}"
                     : card.TaskName;
                 HistoryJobFilterOptions.Add(new(label, card.JobId));
             }
@@ -2274,7 +2285,7 @@ public partial class MainViewModel : ObservableObject
             .Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var archivedId in archivedJobIds)
         {
-            RestoreJobFilterOptions.Add(new($"Archived task · {archivedId}", archivedId));
+            RestoreJobFilterOptions.Add(new($"Archived task, {archivedId}", archivedId));
         }
 
         ApplySnapshotFilter();
@@ -2330,7 +2341,7 @@ public partial class MainViewModel : ObservableObject
             : "Entire backup version";
 
         SelectedRestoreReviewSummary =
-            $"Version {SelectedWorkspaceSnapshot.ShortId} · {SelectedWorkspaceSnapshot.FormattedTime} · {scopeText} → {QuickRestoreTargetDir}";
+            $"{scopeText} from {SelectedWorkspaceSnapshot.FormattedTime}, version {SelectedWorkspaceSnapshot.ShortId}, to {QuickRestoreTargetDir}";
 
         if (SelectedWorkspaceSnapshot.IsPartialSnapshot)
         {
@@ -2405,7 +2416,7 @@ public partial class MainViewModel : ObservableObject
             UpdateRestoreReviewSummary();
 
             SnapshotBrowserStatus = SnapshotTreeRoots.Count > 0
-                ? $"Files loaded · {SelectedWorkspaceSnapshot.ShortId}"
+                ? $"Files from {SelectedWorkspaceSnapshot.FormattedTime}"
                 : $"No files in this version.";
         }
         catch (Exception ex)
@@ -2905,18 +2916,18 @@ public partial class MainViewModel : ObservableObject
             if (bundle.SizeObservedAtUtc.HasValue)
             {
                 var repoPrefix = !string.IsNullOrEmpty(bundle.ObservedRepositoryName)
-                    ? $"{bundle.ObservedRepositoryName} · "
+                    ? $"{bundle.ObservedRepositoryName}: "
                     : string.Empty;
                 var deltaSuffix = !string.IsNullOrWhiteSpace(bundle.NetDeltaFormatted) &&
                                   !bundle.NetDeltaFormatted.Contains("unavailable", StringComparison.OrdinalIgnoreCase)
-                    ? $" · {bundle.NetDeltaFormatted}"
+                    ? $", {bundle.NetDeltaFormatted}"
                     : string.Empty;
-                var timeSuffix = $" · {bundle.SizeObservedAtUtc.Value.ToLocalTime():d MMM, HH:mm}";
+                var timeSuffix = $", updated {bundle.SizeObservedAtUtc.Value.ToLocalTime():d MMM, HH:mm}";
                 RepositoryAnalyticsHeader = $"{repoPrefix}{bundle.FormattedRepositorySize}{deltaSuffix}{timeSuffix}";
             }
             else
             {
-                RepositoryAnalyticsHeader = "No size data yet";
+                RepositoryAnalyticsHeader = string.Empty;
             }
             RepositorySizeMethodNote = "Based on local cache";
 
@@ -2925,9 +2936,9 @@ public partial class MainViewModel : ObservableObject
             DailyFailedSummary = $"{bundle.FailedCount} failed";
             DailyMissedSummary = $"{bundle.MissedCount} missed";
             DailyOtherSummary = bundle.UnknownCount > 0
-                ? $"{bundle.PendingOrActiveCount} active · {bundle.CancelledOrInterruptedCount} cancelled · {bundle.UnknownCount} unknown"
-                : $"{bundle.PendingOrActiveCount} active · {bundle.CancelledOrInterruptedCount} cancelled";
-            AnalyticsCoverageSummary = $"{bundle.ExpectedOccurrences} scheduled · {bundle.ResolvedTrustedCount} completed · {bundle.ManualRunsCount} manual";
+                ? $"{bundle.PendingOrActiveCount} active, {bundle.CancelledOrInterruptedCount} cancelled, {bundle.UnknownCount} unknown"
+                : $"{bundle.PendingOrActiveCount} active, {bundle.CancelledOrInterruptedCount} cancelled";
+            AnalyticsCoverageSummary = $"{bundle.ExpectedOccurrences} scheduled, {bundle.ResolvedTrustedCount} completed, {bundle.ManualRunsCount} manual";
             AnalyticsDurationSubtitle = bundle.DurationScopeLabel;
 
             DailyOutcomeBars.Clear();
@@ -2992,7 +3003,7 @@ public partial class MainViewModel : ObservableObject
                         BarHeight = h,
                         BarColor = "#2563EB",
                         HasObservation = true,
-                        ToolTipText = $"{sp.DateIso}: {sp.FormattedSize} · {sp.QuantityType} / {sp.Method}"
+                        ToolTipText = $"{sp.DateIso}: {sp.FormattedSize}, {sp.QuantityType} / {sp.Method}"
                     });
                 }
                 else
@@ -3024,7 +3035,7 @@ public partial class MainViewModel : ObservableObject
                     BarColor = MeasureWholePipeline ? "#1D4ED8" : "#475569",
                     FormattedDuration = d.FormattedDuration,
                     SamplesSubtitle = d.ValidSamplesCount == 1 ? "1 run" : $"{d.ValidSamplesCount} runs",
-                    ToolTipText = $"{d.JobName} · {d.FormattedDuration} · {d.ValidSamplesCount} runs"
+                    ToolTipText = $"{d.JobName}: {d.FormattedDuration}, {d.ValidSamplesCount} runs"
                 });
             }
 
@@ -3066,7 +3077,7 @@ public partial class MainViewModel : ObservableObject
                 card.OfflineUpdatedText = LastRefreshedText;
                 card.RecomputeHeadlineState();
             }
-            DemoBannerMessage = $"Offline · {LastRefreshedText}";
+            DemoBannerMessage = $"Offline, last updated {LastRefreshedText.ToLowerInvariant()}";
         }
         else
         {
@@ -3152,7 +3163,7 @@ public partial class MainViewModel : ObservableObject
                 var sha = doc.RootElement.TryGetProperty("Sha256", out var s) ? s.GetString() ?? "" : "";
                 var txtPath = doc.RootElement.TryGetProperty("TxtPath", out var p) ? p.GetString() ?? "" : "";
                 var shaShort = sha.Length >= 12 ? sha[..12] : sha;
-                ExportNotification = $"Report saved · {Path.GetFileName(txtPath)} · SHA256 {shaShort}...";
+                ExportNotification = $"Weekly report saved to {Path.GetFileName(txtPath)}";
             }
             else
             {

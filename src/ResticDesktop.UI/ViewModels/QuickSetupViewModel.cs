@@ -354,8 +354,8 @@ public partial class QuickSetupViewModel : ObservableObject
             }
 
             StatusMessage = RunFirstBackupNow
-                ? $"Task saved · {PlanName}. Check History for the backup result."
-                : $"Task scheduled · {PlanName}";
+                ? $"Task saved: {PlanName}. Check History for the backup result."
+                : $"Task scheduled: {PlanName}";
             StatusColor = "#146C3E";
             await Task.Delay(350);
             RequestClose?.Invoke();

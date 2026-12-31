@@ -579,7 +579,7 @@ public class TaskUxAcceptanceTests : IDisposable
         vm.EvaluateClockNow();
         Assert.True(card.IsOverdue);
         Assert.Contains("Overdue", card.StateLabel);
-        Assert.Contains("Overdue", card.LastCompleteSecondaryText);
+        Assert.Contains("overdue", card.LastCompleteSecondaryText, StringComparison.OrdinalIgnoreCase);
     }
 
     // =========================================================================

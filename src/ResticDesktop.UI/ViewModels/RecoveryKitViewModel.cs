@@ -97,7 +97,7 @@ public partial class RecoveryKitViewModel : ObservableObject
             }
 
             await File.WriteAllTextAsync(targetFilePath, pkgJson);
-            StatusMessage = $"Kit saved · {Path.GetFileName(targetFilePath)}. Store it securely.";
+            StatusMessage = $"Kit saved to {Path.GetFileName(targetFilePath)}. Store it securely.";
             StatusColor = "#15803D";
             return true;
         }
